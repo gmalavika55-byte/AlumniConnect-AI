@@ -25,6 +25,11 @@ public class EventServiceImpl implements EventService {
     @org.springframework.beans.factory.annotation.Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
 
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
+
     @jakarta.annotation.PostConstruct
     public void init() {
         try {
@@ -57,7 +62,7 @@ public class EventServiceImpl implements EventService {
             notifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             notifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", notifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), notifPayload, Object.class);
         } catch (Exception e) {
             System.err.println("Failed to send ADMIN event creation notification: " + e.getMessage());
         }
@@ -99,7 +104,7 @@ public class EventServiceImpl implements EventService {
             notifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             notifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", notifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), notifPayload, Object.class);
         } catch (Exception e) {}
 
         return saved;
@@ -133,7 +138,7 @@ public class EventServiceImpl implements EventService {
             notifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             notifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", notifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), notifPayload, Object.class);
         } catch (Exception e) {}
     }
 

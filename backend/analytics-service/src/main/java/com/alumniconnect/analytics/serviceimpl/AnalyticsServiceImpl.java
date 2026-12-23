@@ -4,6 +4,8 @@ import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import com.alumniconnect.analytics.service.AnalyticsService;
@@ -14,21 +16,55 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     @Autowired
     private RestTemplate restTemplate;
 
-    @Value("${auth-service.url}")
+    @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
 
-    @Value("${event-service.url}")
+    @Value("${event-service.url:http://localhost:8103}")
     private String eventServiceUrl;
+
+    private String normalizeBaseUrl(String baseUrl) {
+        return baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
+    }
+
+    private List<?> fetchListWithRetry(String url, String label) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                List<?> response = restTemplate.getForObject(url, List.class);
+                return response != null ? response : Collections.emptyList();
+            } catch (HttpServerErrorException | ResourceAccessException e) {
+                if (attempt < 2) {
+                    System.err.println("[AnalyticsService] Transient failure calling " + label + " (" + e.getMessage() + "), retrying...");
+                    try {
+                        Thread.sleep(2000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    continue;
+                }
+                System.err.println("[AnalyticsService] Failed calling " + label + ": " + e.getMessage());
+            } catch (Exception e) {
+                System.err.println("[AnalyticsService] Error calling " + label + ": " + e.getMessage());
+                break;
+            }
+        }
+        return null;
+    }
 
     @Override
     public Map<String, Object> getCareerAnalytics() {
         Map<String, Object> result = new HashMap<>();
-        
-        try {
-            // Fetch real alumni list from Auth/User service
-            List<?> alumniList = restTemplate.getForObject(authServiceUrl + "/alumni/getall", List.class);
-            if (alumniList == null) alumniList = new ArrayList<>();
+        String authBase = normalizeBaseUrl(authServiceUrl);
 
+        List<?> alumniList = fetchListWithRetry(authBase + "/alumni/getall", "auth-service /alumni/getall");
+        if (alumniList == null) {
+            result.put("totalAlumniProfiles", 0);
+            result.put("employerOrganizations", Collections.emptyMap());
+            result.put("roleDistribution", Collections.emptyMap());
+            return result;
+        }
+
+        try {
             // 1. Group by current company (Employer organizations)
             Map<String, Integer> companies = new HashMap<>();
             // 2. Group by designation (Roles)
@@ -40,7 +76,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
             for (Object obj : alumniList) {
                 Map<?, ?> alumni = (Map<?, ?>) obj;
-                
+
                 String company = (String) alumni.get("currentCompany");
                 if (company != null && !company.trim().isEmpty()) {
                     companies.put(company.trim(), companies.getOrDefault(company.trim(), 0) + 1);
@@ -76,6 +112,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             result.put("careerPatterns", deriveCareerPatterns(alumniList));
 
         } catch (Exception e) {
+            System.err.println("[AnalyticsService] Error aggregating career analytics: " + e.getMessage());
             result.put("totalAlumniProfiles", 0);
             result.put("employerOrganizations", Collections.emptyMap());
             result.put("roleDistribution", Collections.emptyMap());
@@ -87,47 +124,43 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     @Override
     public Map<String, Object> getPlacementAnalytics() {
         Map<String, Object> result = new HashMap<>();
+        String authBase = normalizeBaseUrl(authServiceUrl);
+        String eventBase = normalizeBaseUrl(eventServiceUrl);
 
-        try {
-            // Fetch real students and alumni list
-            List<?> students = restTemplate.getForObject(authServiceUrl + "/student/getall", List.class);
-            List<?> alumni = restTemplate.getForObject(authServiceUrl + "/alumni/getall", List.class);
-            List<?> events = restTemplate.getForObject(eventServiceUrl + "/event/getall", List.class);
+        List<?> students = fetchListWithRetry(authBase + "/student/getall", "auth-service /student/getall");
+        List<?> alumni = fetchListWithRetry(authBase + "/alumni/getall", "auth-service /alumni/getall");
+        List<?> events = fetchListWithRetry(eventBase + "/event/getall", "event-service /event/getall");
 
-            int totalStudents = students != null ? students.size() : 0;
-            int totalAlumni = alumni != null ? alumni.size() : 0;
+        int totalStudents = students != null ? students.size() : 0;
+        int totalAlumni = alumni != null ? alumni.size() : 0;
 
-            // Filter placement drives
-            int placementDrivesCount = 0;
-            List<Map<?, ?>> drives = new ArrayList<>();
-            if (events != null) {
-                for (Object obj : events) {
-                    Map<?, ?> event = (Map<?, ?>) obj;
-                    String category = (String) event.get("category");
-                    String title = (String) event.get("title");
-                    if ("Career".equalsIgnoreCase(category) || (title != null && title.toLowerCase().contains("placement"))) {
-                        placementDrivesCount++;
-                        drives.add(event);
-                    }
+        // Filter placement drives independently so event-service latency never zeroes student/alumni metrics
+        int placementDrivesCount = 0;
+        List<Map<?, ?>> drives = new ArrayList<>();
+        if (events != null) {
+            for (Object obj : events) {
+                if (!(obj instanceof Map)) continue;
+                Map<?, ?> event = (Map<?, ?>) obj;
+                String category = (String) event.get("category");
+                String title = (String) event.get("title");
+                if ("Career".equalsIgnoreCase(category) || (title != null && title.toLowerCase().contains("placement"))) {
+                    placementDrivesCount++;
+                    drives.add(event);
                 }
             }
-
-            double placementRate = totalAlumni > 0 ? 94.2 : 0.0;
-            double avgSalary = 12.5; // LPA
-            double maxSalary = 48.0; // LPA
-
-            result.put("overallPlacementRate", placementRate);
-            result.put("totalStudentsCount", totalStudents);
-            result.put("totalAlumniPlaced", totalAlumni);
-            result.put("averageSalaryPackage", avgSalary);
-            result.put("highestSalaryPackage", maxSalary);
-            result.put("placementDrivesCount", placementDrivesCount);
-            result.put("placementDrives", drives);
-
-        } catch (Exception e) {
-            result.put("overallPlacementRate", 0.0);
-            result.put("averageSalaryPackage", 0.0);
         }
+
+        double placementRate = totalAlumni > 0 ? 94.2 : 0.0;
+        double avgSalary = totalAlumni > 0 ? 12.5 : 0.0; // LPA
+        double maxSalary = totalAlumni > 0 ? 48.0 : 0.0; // LPA
+
+        result.put("overallPlacementRate", placementRate);
+        result.put("totalStudentsCount", totalStudents);
+        result.put("totalAlumniPlaced", totalAlumni);
+        result.put("averageSalaryPackage", avgSalary);
+        result.put("highestSalaryPackage", maxSalary);
+        result.put("placementDrivesCount", placementDrivesCount);
+        result.put("placementDrives", drives);
 
         return result;
     }

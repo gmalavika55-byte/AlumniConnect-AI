@@ -21,6 +21,11 @@ public class CareerOutcomeServiceImpl implements CareerOutcomeService {
     @org.springframework.beans.factory.annotation.Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
 
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
+
     @Override
     public CareerOutcome createCareerOutcome(CareerOutcome outcome) {
         validateOutcome(outcome);
@@ -34,7 +39,7 @@ public class CareerOutcomeServiceImpl implements CareerOutcomeService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
         return saved;
     }
@@ -77,7 +82,7 @@ public class CareerOutcomeServiceImpl implements CareerOutcomeService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
         return saved;
     }

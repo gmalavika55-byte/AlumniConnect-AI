@@ -25,8 +25,13 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
     @Autowired
     private RestTemplate restTemplate;
 
-    @Value("${auth-service.url}")
+    @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
+
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
 
     @Override
     @Transactional
@@ -67,14 +72,14 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
             String registrantName = null;
             if (registration.getAlumniId() != null) {
                 try {
-                    java.util.Map<?, ?> alumniObj = restTemplate.getForObject(authServiceUrl + "/alumni/get/" + registration.getAlumniId(), java.util.Map.class);
+                    java.util.Map<?, ?> alumniObj = restTemplate.getForObject(authUrl("/alumni/get/" + registration.getAlumniId()), java.util.Map.class);
                     if (alumniObj != null && alumniObj.get("name") != null) {
                         registrantName = alumniObj.get("name").toString().trim();
                     }
                 } catch (Exception e) {}
             } else if (registration.getStudentId() != null) {
                 try {
-                    java.util.Map<?, ?> studentObj = restTemplate.getForObject(authServiceUrl + "/student/get/" + registration.getStudentId(), java.util.Map.class);
+                    java.util.Map<?, ?> studentObj = restTemplate.getForObject(authUrl("/student/get/" + registration.getStudentId()), java.util.Map.class);
                     if (studentObj != null && studentObj.get("name") != null) {
                         registrantName = studentObj.get("name").toString().trim();
                     }
@@ -148,7 +153,7 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
 
         return saved;
@@ -213,7 +218,26 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
         } else {
             list = registrationRepository.findByStudentId(userId);
         }
-        list.forEach(this::hydrateUserProfiles);
+        if (list.isEmpty()) {
+            return list;
+        }
+        if (userId != null) {
+            if ("alumni".equalsIgnoreCase(userType)) {
+                try {
+                    Object alumni = restTemplate.getForObject(authUrl("/alumni/get/" + userId), Object.class);
+                    list.forEach(r -> r.setAlumni(alumni));
+                } catch (Exception e) {
+                    System.err.println("[EventRegistrationService] Failed fetching alumni " + userId + ": " + e.getMessage());
+                }
+            } else {
+                try {
+                    Object student = restTemplate.getForObject(authUrl("/student/get/" + userId), Object.class);
+                    list.forEach(r -> r.setStudent(student));
+                } catch (Exception e) {
+                    System.err.println("[EventRegistrationService] Failed fetching student " + userId + ": " + e.getMessage());
+                }
+            }
+        }
         return list;
     }
 
@@ -221,7 +245,7 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
         if (registration.getStudentId() != null) {
             try {
                 Object student = restTemplate.getForObject(
-                        authServiceUrl + "/student/get/" + registration.getStudentId(), Object.class);
+                        authUrl("/student/get/" + registration.getStudentId()), Object.class);
                 registration.setStudent(student);
             } catch (Exception e) {
                 registration.setStudent(null);
@@ -230,7 +254,7 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
         if (registration.getAlumniId() != null) {
             try {
                 Object alumni = restTemplate.getForObject(
-                        authServiceUrl + "/alumni/get/" + registration.getAlumniId(), Object.class);
+                        authUrl("/alumni/get/" + registration.getAlumniId()), Object.class);
                 registration.setAlumni(alumni);
             } catch (Exception e) {
                 registration.setAlumni(null);
@@ -270,7 +294,7 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
 
         try {
             // 1. Find organizer Alumni profile from auth-service
-            Object[] alumniList = restTemplate.getForObject(authServiceUrl + "/alumni/getall", Object[].class);
+            Object[] alumniList = restTemplate.getForObject(authUrl("/alumni/getall"), Object[].class);
             if (alumniList == null || alumniList.length == 0) return;
 
             java.util.Map<?, ?> organizerAlumni = null;
@@ -307,14 +331,14 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
             String registrantName = "A user";
             if (registration.getAlumniId() != null) {
                 try {
-                    java.util.Map<?, ?> regAlumni = restTemplate.getForObject(authServiceUrl + "/alumni/get/" + registration.getAlumniId(), java.util.Map.class);
+                    java.util.Map<?, ?> regAlumni = restTemplate.getForObject(authUrl("/alumni/get/" + registration.getAlumniId()), java.util.Map.class);
                     if (regAlumni != null && regAlumni.get("name") != null) {
                         registrantName = regAlumni.get("name").toString().trim();
                     }
                 } catch (Exception ignored) {}
             } else if (registration.getStudentId() != null) {
                 try {
-                    java.util.Map<?, ?> regStudent = restTemplate.getForObject(authServiceUrl + "/student/get/" + registration.getStudentId(), java.util.Map.class);
+                    java.util.Map<?, ?> regStudent = restTemplate.getForObject(authUrl("/student/get/" + registration.getStudentId()), java.util.Map.class);
                     if (regStudent != null && regStudent.get("name") != null) {
                         registrantName = regStudent.get("name").toString().trim();
                     }
@@ -330,7 +354,7 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
             notif.put("notificationDate", java.time.LocalDateTime.now().toString());
             notif.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", notif, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), notif, Object.class);
             System.out.println("Event registration notification sent to organizer " + organizerName + " (ID " + organizerAlumniId + ")");
         } catch (Exception e) {
             System.err.println("Failed to send event registration notification to organizer: " + e.getMessage());

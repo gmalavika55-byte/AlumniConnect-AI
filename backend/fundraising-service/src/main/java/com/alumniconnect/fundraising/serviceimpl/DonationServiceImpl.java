@@ -29,8 +29,13 @@ public class DonationServiceImpl implements DonationService {
     @Autowired
     private RestTemplate restTemplate;
 
-    @Value("${auth-service.url}")
+    @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
+
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
 
     @Override
     @Transactional
@@ -111,7 +116,7 @@ public class DonationServiceImpl implements DonationService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
 
         return saved;
@@ -120,31 +125,74 @@ public class DonationServiceImpl implements DonationService {
     @Override
     public List<Donation> getDonationsByCampaign(Long fundId) {
         List<Donation> list = donationRepository.findByFundraisingFundId(fundId);
-        list.forEach(this::hydrateUserProfiles);
+        hydrateDonationsBatch(list);
         return list;
     }
 
     @Override
     public List<Donation> getDonationsByAlumni(Integer alumniId) {
         List<Donation> list = donationRepository.findByAlumniId(alumniId);
-        list.forEach(this::hydrateUserProfiles);
+        if (list.isEmpty()) {
+            return list;
+        }
+        Object alumni = null;
+        if (alumniId != null) {
+            try {
+                alumni = restTemplate.getForObject(authUrl("/alumni/get/" + alumniId), Object.class);
+            } catch (Exception e) {
+                System.err.println("[DonationService] Failed fetching alumni " + alumniId + ": " + e.getMessage());
+            }
+        }
+        for (Donation d : list) {
+            d.setAlumni(alumni);
+        }
         return list;
     }
 
     @Override
     public List<Donation> getAllDonations() {
         List<Donation> list = donationRepository.findAll();
-        list.forEach(this::hydrateUserProfiles);
+        hydrateDonationsBatch(list);
         return list;
+    }
+
+    private void hydrateDonationsBatch(List<Donation> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        java.util.Map<Integer, Object> alumniMap = new java.util.HashMap<>();
+        try {
+            Object[] alumniArr = restTemplate.getForObject(authUrl("/alumni/getall"), Object[].class);
+            if (alumniArr != null) {
+                for (Object obj : alumniArr) {
+                    if (obj instanceof java.util.Map<?, ?> m && m.get("alumniId") instanceof Number num) {
+                        alumniMap.put(num.intValue(), obj);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[DonationService] Failed batch alumni fetch from auth-service: " + e.getMessage());
+        }
+
+        for (Donation donation : list) {
+            if (donation.getAlumniId() != null) {
+                if (alumniMap.containsKey(donation.getAlumniId())) {
+                    donation.setAlumni(alumniMap.get(donation.getAlumniId()));
+                } else if (alumniMap.isEmpty()) {
+                    hydrateUserProfiles(donation);
+                }
+            }
+        }
     }
 
     private void hydrateUserProfiles(Donation donation) {
         if (donation.getAlumniId() != null) {
             try {
                 Object alumni = restTemplate.getForObject(
-                        authServiceUrl + "/alumni/get/" + donation.getAlumniId(), Object.class);
+                        authUrl("/alumni/get/" + donation.getAlumniId()), Object.class);
                 donation.setAlumni(alumni);
             } catch (Exception e) {
+                System.err.println("[DonationService] Failed fetching alumni " + donation.getAlumniId() + ": " + e.getMessage());
                 donation.setAlumni(null);
             }
         }

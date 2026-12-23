@@ -48,6 +48,11 @@ public class PaymentServiceImpl implements PaymentService {
     @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
 
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
+
     @Value("${razorpay.key.id:}")
     private String razorpayKeyId;
 
@@ -230,7 +235,7 @@ public class PaymentServiceImpl implements PaymentService {
                 alumniNotif.put("notificationDate", java.time.LocalDateTime.now().toString());
                 alumniNotif.put("status", "UNREAD");
 
-                restTemplate.postForObject(authServiceUrl + "/notification/add", alumniNotif, Object.class);
+                restTemplate.postForObject(authUrl("/notification/add"), alumniNotif, Object.class);
                 System.out.println("Donation notification sent to Alumni ID " + donation.getAlumniId());
             } catch (Exception e) {
                 System.err.println("Failed to send Alumni donation notification: " + e.getMessage());
@@ -241,7 +246,7 @@ public class PaymentServiceImpl implements PaymentService {
         try {
             java.util.List<Long> adminIds = new java.util.ArrayList<>();
             try {
-                Object[] admins = restTemplate.getForObject(authServiceUrl + "/admin/getall", Object[].class);
+                Object[] admins = restTemplate.getForObject(authUrl("/admin/getall"), Object[].class);
                 if (admins != null && admins.length > 0) {
                     for (Object obj : admins) {
                         if (obj instanceof java.util.Map) {
@@ -271,7 +276,7 @@ public class PaymentServiceImpl implements PaymentService {
                     adminNotif.put("notificationDate", java.time.LocalDateTime.now().toString());
                     adminNotif.put("status", "UNREAD");
 
-                    restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotif, Object.class);
+                    restTemplate.postForObject(authUrl("/notification/add"), adminNotif, Object.class);
                     System.out.println("Donation notification sent to Admin ID " + adminId);
                 } catch (Exception ex) {
                     System.err.println("Failed to send Admin donation notification to ID " + adminId + ": " + ex.getMessage());

@@ -7,6 +7,8 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import com.alumniconnect.mentorship.client.AIMatchingClient;
@@ -25,8 +27,37 @@ public class AIMatchingServiceImpl implements AIMatchingService {
     @Autowired
     private AIMatchingClient aiMatchingClient;
 
-    @Value("${auth-service.url}")
+    @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
+
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
+
+    private <T> T getWithRetry(String url, Class<T> responseType, String label) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                return restTemplate.getForObject(url, responseType);
+            } catch (HttpServerErrorException | ResourceAccessException e) {
+                if (attempt < 2) {
+                    System.err.println("[AIMatchingService] Transient error calling " + label + " (" + e.getMessage() + "), retrying...");
+                    try {
+                        Thread.sleep(2000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    continue;
+                }
+                System.err.println("[AIMatchingService] Failed calling " + label + ": " + e.getMessage());
+            } catch (Exception e) {
+                System.err.println("[AIMatchingService] Error calling " + label + ": " + e.getMessage());
+                break;
+            }
+        }
+        return null;
+    }
 
     @Override
     public AIMatchingResponse getRecommendationsForStudent(Integer studentId) {
@@ -35,13 +66,8 @@ public class AIMatchingServiceImpl implements AIMatchingService {
         }
 
         // 1. Fetch Student from auth-service
-        Map<?, ?> studentMap = null;
-        try {
-            studentMap = restTemplate.getForObject(authServiceUrl + "/student/get/" + studentId, Map.class);
-        } catch (Exception e) {
-            System.err.println("Error fetching student ID " + studentId + " from auth-service: " + e.getMessage());
-            return new AIMatchingResponse(new ArrayList<>());
-        }
+        Map<?, ?> studentMap = getWithRetry(
+                authUrl("/student/get/" + studentId), Map.class, "auth-service /student/get/" + studentId);
 
         if (studentMap == null) {
             return new AIMatchingResponse(new ArrayList<>());
@@ -55,13 +81,8 @@ public class AIMatchingServiceImpl implements AIMatchingService {
         studentDTO.setSkills(getSafeString(studentMap.get("skills")));
 
         // 2. Fetch all Alumni from auth-service
-        List<?> alumniList = null;
-        try {
-            alumniList = restTemplate.getForObject(authServiceUrl + "/alumni/getall", List.class);
-        } catch (Exception e) {
-            System.err.println("Error fetching alumni list from auth-service: " + e.getMessage());
-            alumniList = new ArrayList<>();
-        }
+        List<?> alumniList = getWithRetry(
+                authUrl("/alumni/getall"), List.class, "auth-service /alumni/getall");
 
         if (alumniList == null) alumniList = new ArrayList<>();
 

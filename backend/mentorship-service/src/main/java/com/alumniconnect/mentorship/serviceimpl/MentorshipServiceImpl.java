@@ -41,8 +41,13 @@ public class MentorshipServiceImpl implements MentorshipService {
     @Autowired
     private RestTemplate restTemplate;
 
-    @Value("${auth-service.url}")
+    @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
+
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
 
     @Value("${jaas.app-id:vpaas-magic-cookie-alumniconnect}")
     private String jaasAppId;
@@ -174,7 +179,7 @@ public class MentorshipServiceImpl implements MentorshipService {
                 notifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
                 notifPayload.put("status", "UNREAD");
 
-                restTemplate.postForObject(authServiceUrl + "/notification/add", notifPayload, Object.class);
+                restTemplate.postForObject(authUrl("/notification/add"), notifPayload, Object.class);
             } catch (Exception e) {
                 System.err.println("Failed to create notification for alumni " + saved.getAlumniId() + ": " + e.getMessage());
             }
@@ -190,7 +195,7 @@ public class MentorshipServiceImpl implements MentorshipService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {
             System.err.println("Failed to create ADMIN notification for mentorship request: " + e.getMessage());
         }
@@ -227,7 +232,64 @@ public class MentorshipServiceImpl implements MentorshipService {
     @Override
     public List<MentorshipRequest> getAllMentorships() {
         List<MentorshipRequest> list = mentorshipRepository.findAll();
-        list.forEach(this::hydrateUserProfiles);
+        if (list.isEmpty()) {
+            return list;
+        }
+
+        Map<Integer, Object> studentMap = new HashMap<>();
+        Map<Integer, Object> alumniMap = new HashMap<>();
+
+        try {
+            Object[] students = restTemplate.getForObject(authUrl("/student/getall"), Object[].class);
+            if (students != null) {
+                for (Object obj : students) {
+                    if (obj instanceof Map<?, ?> m && m.get("studentId") instanceof Number num) {
+                        studentMap.put(num.intValue(), obj);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[MentorshipService] Failed batch student fetch from auth-service: " + e.getMessage());
+        }
+
+        try {
+            Object[] alumni = restTemplate.getForObject(authUrl("/alumni/getall"), Object[].class);
+            if (alumni != null) {
+                for (Object obj : alumni) {
+                    if (obj instanceof Map<?, ?> m && m.get("alumniId") instanceof Number num) {
+                        alumniMap.put(num.intValue(), obj);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[MentorshipService] Failed batch alumni fetch from auth-service: " + e.getMessage());
+        }
+
+        for (MentorshipRequest req : list) {
+            if (req.getStudentId() != null) {
+                if (studentMap.containsKey(req.getStudentId())) {
+                    req.setStudent(studentMap.get(req.getStudentId()));
+                } else if (studentMap.isEmpty()) {
+                    try {
+                        req.setStudent(restTemplate.getForObject(authUrl("/student/get/" + req.getStudentId()), Object.class));
+                    } catch (Exception ignored) {
+                        req.setStudent(null);
+                    }
+                }
+            }
+            if (req.getAlumniId() != null) {
+                if (alumniMap.containsKey(req.getAlumniId())) {
+                    req.setAlumni(alumniMap.get(req.getAlumniId()));
+                } else if (alumniMap.isEmpty()) {
+                    try {
+                        req.setAlumni(restTemplate.getForObject(authUrl("/alumni/get/" + req.getAlumniId()), Object.class));
+                    } catch (Exception ignored) {
+                        req.setAlumni(null);
+                    }
+                }
+            }
+        }
+
         return list;
     }
 
@@ -288,7 +350,7 @@ public class MentorshipServiceImpl implements MentorshipService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
 
         if (saved.getStudentId() != null) {
@@ -309,7 +371,7 @@ public class MentorshipServiceImpl implements MentorshipService {
                 stuNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
                 stuNotifPayload.put("status", "UNREAD");
 
-                restTemplate.postForObject(authServiceUrl + "/notification/add", stuNotifPayload, Object.class);
+                restTemplate.postForObject(authUrl("/notification/add"), stuNotifPayload, Object.class);
             } catch (Exception e) {}
         }
 
@@ -342,7 +404,7 @@ public class MentorshipServiceImpl implements MentorshipService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
 
         if (saved.getStudentId() != null) {
@@ -363,7 +425,7 @@ public class MentorshipServiceImpl implements MentorshipService {
                 stuNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
                 stuNotifPayload.put("status", "UNREAD");
 
-                restTemplate.postForObject(authServiceUrl + "/notification/add", stuNotifPayload, Object.class);
+                restTemplate.postForObject(authUrl("/notification/add"), stuNotifPayload, Object.class);
             } catch (Exception e) {}
         }
 
@@ -463,7 +525,7 @@ public class MentorshipServiceImpl implements MentorshipService {
         if (request.getStudentId() != null) {
             try {
                 Object student = restTemplate.getForObject(
-                        authServiceUrl + "/student/get/" + request.getStudentId(), Object.class);
+                        authUrl("/student/get/" + request.getStudentId()), Object.class);
                 request.setStudent(student);
             } catch (Exception e) {
                 request.setStudent(null);
@@ -472,7 +534,7 @@ public class MentorshipServiceImpl implements MentorshipService {
         if (request.getAlumniId() != null) {
             try {
                 Object alumni = restTemplate.getForObject(
-                        authServiceUrl + "/alumni/get/" + request.getAlumniId(), Object.class);
+                        authUrl("/alumni/get/" + request.getAlumniId()), Object.class);
                 request.setAlumni(alumni);
             } catch (Exception e) {
                 request.setAlumni(null);
@@ -548,7 +610,7 @@ public class MentorshipServiceImpl implements MentorshipService {
             notifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             notifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", notifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), notifPayload, Object.class);
         } catch (Exception e) {
             // Non-blocking notification error
         }

@@ -1,4 +1,6 @@
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 import requests
 import pandas as pd
 import numpy as np
@@ -11,8 +13,8 @@ from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
-ANALYTICS_SERVICE_URL = os.getenv("ANALYTICS_SERVICE_URL", "http://localhost:8105")
-AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://localhost:8101")
+ANALYTICS_SERVICE_URL = os.getenv("ANALYTICS_SERVICE_URL", "http://localhost:8105").strip().rstrip("/")
+AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://localhost:8101").strip().rstrip("/")
 
 # Canonical historical placement outcome records used as initial historical dataset for startup
 DEFAULT_HISTORICAL_OUTCOMES = [
@@ -59,42 +61,52 @@ DEFAULT_HISTORICAL_OUTCOMES = [
 ]
 
 
+def _fetch_json_list(url: str, label: str, timeout: int = 15, max_attempts: int = 2) -> List[Dict[str, Any]]:
+    """Fetch a JSON list from an upstream microservice with bounded retry for cold starts."""
+    for attempt in range(1, max_attempts + 1):
+        try:
+            response = requests.get(url, timeout=timeout)
+            if response.status_code == 200:
+                payload = response.json()
+                if isinstance(payload, list):
+                    return payload
+                print(f"[CareerAnalyticsService] Warning: Unexpected non-list response from {label}")
+                return []
+            if response.status_code in (502, 503, 504) and attempt < max_attempts:
+                print(f"[CareerAnalyticsService] Transient HTTP {response.status_code} from {label}, retrying...")
+                time.sleep(2)
+                continue
+            print(f"[CareerAnalyticsService] Warning: {label} returned HTTP {response.status_code}")
+            return []
+        except requests.exceptions.RequestException as e:
+            if attempt < max_attempts:
+                print(f"[CareerAnalyticsService] Transient error calling {label} (attempt {attempt}): {e}; retrying...")
+                time.sleep(2)
+                continue
+            print(f"[CareerAnalyticsService] Warning: Failed to fetch {label}: {e}")
+    return []
+
+
 def fetch_career_outcomes() -> List[Dict[str, Any]]:
     """Fetch raw CAREER_OUTCOME historical records from Analytics Service or return initial historical sample dataset."""
-    try:
-        url = f"{ANALYTICS_SERVICE_URL}/career-outcome/getall"
-        response = requests.get(url, timeout=4)
-        if response.status_code == 200 and isinstance(response.json(), list) and len(response.json()) > 0:
-            return response.json()
-    except Exception as e:
-        print(f"[CareerAnalyticsService] Note: Analytics service /career-outcome/getall fetch note: {e}")
-    
-    # Return initial historical sample dataset if database endpoint is initializing
+    url = f"{ANALYTICS_SERVICE_URL}/career-outcome/getall"
+    data = _fetch_json_list(url, "analytics-service /career-outcome/getall")
+    if data:
+        return data
+    # Return initial historical sample dataset if database endpoint is empty or unreachable
     return DEFAULT_HISTORICAL_OUTCOMES
 
 
 def fetch_alumni_profiles() -> List[Dict[str, Any]]:
     """Fetch real Alumni profiles from Auth/User Service."""
-    try:
-        url = f"{AUTH_SERVICE_URL}/alumni/getall"
-        response = requests.get(url, timeout=4)
-        if response.status_code == 200 and isinstance(response.json(), list):
-            return response.json()
-    except Exception as e:
-        print(f"[CareerAnalyticsService] Warning: Failed to fetch /alumni/getall: {e}")
-    return []
+    url = f"{AUTH_SERVICE_URL}/alumni/getall"
+    return _fetch_json_list(url, "auth-service /alumni/getall")
 
 
 def fetch_student_profiles() -> List[Dict[str, Any]]:
     """Fetch real Student profiles from Auth/User Service."""
-    try:
-        url = f"{AUTH_SERVICE_URL}/student/getall"
-        response = requests.get(url, timeout=4)
-        if response.status_code == 200 and isinstance(response.json(), list):
-            return response.json()
-    except Exception as e:
-        print(f"[CareerAnalyticsService] Warning: Failed to fetch /student/getall: {e}")
-    return []
+    url = f"{AUTH_SERVICE_URL}/student/getall"
+    return _fetch_json_list(url, "auth-service /student/getall")
 
 
 
@@ -428,8 +440,11 @@ class CareerAnalyticsEngine:
 
     def compute_full_analytics(self) -> Dict[str, Any]:
         """Compute end-to-end Career Analytics & AI Insights."""
-        raw_outcomes = fetch_career_outcomes()
-        raw_alumni = fetch_alumni_profiles()
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes_future = executor.submit(fetch_career_outcomes)
+            alumni_future = executor.submit(fetch_alumni_profiles)
+            raw_outcomes = outcomes_future.result()
+            raw_alumni = alumni_future.result()
 
         df = self.preprocess_df(raw_outcomes)
 

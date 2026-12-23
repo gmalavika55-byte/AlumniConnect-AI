@@ -23,6 +23,11 @@ public class FundraisingServiceImpl implements FundraisingService {
     @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
 
+    private String authUrl(String path) {
+        String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
+        return base + path;
+    }
+
     @Override
     public Fundraising addFundraising(Fundraising fundraising) {
         Fundraising saved = fundraisingRepository.save(fundraising);
@@ -35,7 +40,7 @@ public class FundraisingServiceImpl implements FundraisingService {
             adminNotifPayload.put("notificationDate", java.time.LocalDateTime.now().toString());
             adminNotifPayload.put("status", "UNREAD");
 
-            restTemplate.postForObject(authServiceUrl + "/notification/add", adminNotifPayload, Object.class);
+            restTemplate.postForObject(authUrl("/notification/add"), adminNotifPayload, Object.class);
         } catch (Exception e) {}
         return saved;
     }
