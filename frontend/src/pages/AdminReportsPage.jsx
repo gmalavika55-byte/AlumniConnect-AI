@@ -6,7 +6,6 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { downloadCsv } from '../utils/exportCsv';
 import api from '../services/api';
 
-const AI_BASE_URL = (import.meta.env.VITE_AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 const AI_REQUEST_TIMEOUT_MS = 60000;
 const MAX_ANALYTICS_RETRIES = 3;
 const ANALYTICS_RETRY_DELAY_MS = 4000;
@@ -377,7 +376,7 @@ export const AdminReportsPage = () => {
           <p style={{ marginTop: 16, color: 'var(--ac-text-secondary)', fontWeight: 600 }}>
             {analyticsRetryAttempt > 0
               ? `AI service is waking up. Retrying analytics (${analyticsRetryAttempt}/${MAX_ANALYTICS_RETRIES})...`
-              : `Fetching live AI career analytics from ${AI_BASE_URL}/ai/career/analytics...`}
+              : 'Fetching live AI career analytics...'}
           </p>
         </div>
       ) : error ? (
@@ -592,7 +591,7 @@ export const AdminReportsPage = () => {
               <div style={{ textAlign: 'center', padding: '30px 0' }}>
                 <Spin size="large" />
                 <p style={{ marginTop: 12, color: 'var(--ac-text-secondary)', fontWeight: 600 }}>
-                  Passing student features to Random Forest model ({AI_BASE_URL}/ai/career/predict)...
+                  Passing student features to Random Forest model...
                 </p>
               </div>
             ) : predictError ? (

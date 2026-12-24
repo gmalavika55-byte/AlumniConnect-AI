@@ -8,6 +8,7 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -28,8 +29,8 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
 
-        // 1. Skip validation for public endpoints
-        if (isPublicEndpoint(path)) {
+        // 1. Always allow CORS preflight OPTIONS and public endpoints without JWT validation
+        if (HttpMethod.OPTIONS.equals(request.getMethod()) || isPublicEndpoint(path)) {
             return chain.filter(exchange);
         }
 
