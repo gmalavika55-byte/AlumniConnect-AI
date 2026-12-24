@@ -7,6 +7,25 @@ import { downloadCsv } from '../utils/exportCsv';
 import api from '../services/api';
 
 const AI_BASE_URL = (import.meta.env.VITE_AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const AI_REQUEST_TIMEOUT_MS = 60000;
+const MAX_ANALYTICS_RETRIES = 3;
+const ANALYTICS_RETRY_DELAY_MS = 4000;
+
+const isTransientError = (error) => {
+  if (!error) return false;
+  const status = error.response?.status;
+  if (status === 502 || status === 503 || status === 504) return true;
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return true;
+  if (
+    !error.response &&
+    (error.code === 'ERR_NETWORK' ||
+      error.message?.toLowerCase().includes('network') ||
+      error.message?.toLowerCase().includes('timeout'))
+  ) {
+    return true;
+  }
+  return false;
+};
 
 export const AdminReportsPage = () => {
   const location = useLocation();
@@ -46,6 +65,20 @@ export const AdminReportsPage = () => {
   };
 
   const isEvaluatingRef = useRef(false);
+  const analyticsRetryCountRef = useRef(0);
+  const analyticsRetryTimerRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const [analyticsRetryAttempt, setAnalyticsRetryAttempt] = useState(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (analyticsRetryTimerRef.current) {
+        clearTimeout(analyticsRetryTimerRef.current);
+      }
+    };
+  }, []);
 
   const fetchOverallMlTrend = async (studentArray) => {
     if (!Array.isArray(studentArray) || studentArray.length === 0) {
@@ -71,7 +104,7 @@ export const AdminReportsPage = () => {
       const batchPayload = studentArray.map(s => buildPredictionPayload(s));
       console.log(`[ML Batch Request] Evaluating ${batchPayload.length} students via predict-batch:`, batchPayload);
 
-      const res = await api.post('/ai/career/predict-batch', batchPayload);
+      const res = await api.post('/ai/career/predict-batch', batchPayload, { timeout: AI_REQUEST_TIMEOUT_MS });
       setOverallMlData(res.data);
     } catch (err) {
       console.error('Error fetching overall ML predictions batch:', err);
@@ -82,20 +115,54 @@ export const AdminReportsPage = () => {
     }
   };
 
-  const fetchAnalytics = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.get('/ai/career/analytics');
-      const data = response.data;
-      if (data.status === 'degraded') {
-        throw new Error(data.message || 'Career analytics data is currently degraded.');
+  const fetchAnalytics = async (isRetry = false) => {
+    if (!isRetry) {
+      setLoading(true);
+      setError(null);
+      analyticsRetryCountRef.current = 0;
+      setAnalyticsRetryAttempt(0);
+      if (analyticsRetryTimerRef.current) {
+        clearTimeout(analyticsRetryTimerRef.current);
       }
+    }
+
+    try {
+      const response = await api.get('/ai/career/analytics', { timeout: AI_REQUEST_TIMEOUT_MS });
+      const data = response.data;
+      if (data?.status === 'degraded') {
+        const degradedErr = new Error(data.message || 'Career analytics data is currently degraded.');
+        degradedErr.isDegraded = true;
+        throw degradedErr;
+      }
+      if (!isMountedRef.current) return;
+      analyticsRetryCountRef.current = 0;
+      setAnalyticsRetryAttempt(0);
       setCareerAnalytics(data);
+      setLoading(false);
     } catch (err) {
+      if (!isMountedRef.current) return;
+      const shouldRetry =
+        (isTransientError(err) || err?.isDegraded) &&
+        analyticsRetryCountRef.current < MAX_ANALYTICS_RETRIES;
+
+      if (shouldRetry) {
+        analyticsRetryCountRef.current += 1;
+        setAnalyticsRetryAttempt(analyticsRetryCountRef.current);
+        console.warn(
+          `AI Career Analytics cold-start/transient failure (attempt ${analyticsRetryCountRef.current}/${MAX_ANALYTICS_RETRIES}), retrying in ${ANALYTICS_RETRY_DELAY_MS / 1000}s:`,
+          err.message
+        );
+        if (analyticsRetryTimerRef.current) {
+          clearTimeout(analyticsRetryTimerRef.current);
+        }
+        analyticsRetryTimerRef.current = setTimeout(() => {
+          fetchAnalytics(true);
+        }, ANALYTICS_RETRY_DELAY_MS);
+        return;
+      }
+
       console.error('Error fetching live AI Career Analytics:', err);
       setError('Career analytics are currently unavailable.');
-    } finally {
       setLoading(false);
     }
   };
@@ -150,7 +217,7 @@ export const AdminReportsPage = () => {
       const payload = buildPredictionPayload(studentObj);
       console.log(`[ML Individual Request] Evaluating student ID ${studentObj.studentId || studentObj.id} (${studentObj.name}):`, payload);
 
-      const res = await api.post('/ai/career/predict', payload);
+      const res = await api.post('/ai/career/predict', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
       setPredictionData({
         student: studentObj,
         result: res.data
@@ -308,7 +375,9 @@ export const AdminReportsPage = () => {
         <div style={{ textAlign: 'center', padding: '80px 0' }}>
           <Spin size="large" />
           <p style={{ marginTop: 16, color: 'var(--ac-text-secondary)', fontWeight: 600 }}>
-            Fetching live AI career analytics from {AI_BASE_URL}/ai/career/analytics...
+            {analyticsRetryAttempt > 0
+              ? `AI service is waking up. Retrying analytics (${analyticsRetryAttempt}/${MAX_ANALYTICS_RETRIES})...`
+              : `Fetching live AI career analytics from ${AI_BASE_URL}/ai/career/analytics...`}
           </p>
         </div>
       ) : error ? (
