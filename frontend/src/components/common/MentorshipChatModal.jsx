@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Modal, Input, Button, Spin, message as antMessage } from 'antd';
 import { FiSend, FiMessageSquare, FiUser, FiClock } from 'react-icons/fi';
 import api from '../../services/api';
+import { formatChatTimestamp } from '../../utils/chatTimestamp';
 
 export const MentorshipChatModal = ({
   visible,
@@ -111,15 +112,7 @@ export const MentorshipChatModal = ({
     }
   };
 
-  const formatTime = (timeStr) => {
-    if (!timeStr) return '';
-    try {
-      const date = new Date(timeStr);
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    } catch (e) {
-      return timeStr;
-    }
-  };
+  const formatTime = (timeStr) => formatChatTimestamp(timeStr);
 
   return (
     <Modal

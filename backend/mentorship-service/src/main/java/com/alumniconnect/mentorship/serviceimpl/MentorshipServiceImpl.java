@@ -716,7 +716,7 @@ public class MentorshipServiceImpl implements MentorshipService {
                 receiverId,
                 receiverType,
                 messageText.trim(),
-                java.time.LocalDateTime.now()
+                java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)
         );
 
         MentorshipMessage saved = messageRepository.save(message);

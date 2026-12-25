@@ -1,5 +1,6 @@
 package com.alumniconnect.mentorship.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 
@@ -30,6 +31,7 @@ public class MentorshipMessage {
     @Column(name = "MESSAGE_TEXT", nullable = false, length = 2000)
     private String messageText;
 
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", timezone = "UTC")
     @Column(name = "SENT_AT", nullable = false)
     private LocalDateTime timestamp;
 
