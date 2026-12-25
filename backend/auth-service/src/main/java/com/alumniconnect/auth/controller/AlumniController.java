@@ -41,14 +41,32 @@ public class AlumniController {
     }
 
     @PutMapping("/update")
-    public Alumni updateAlumni(@RequestBody Alumni alumni) {
+    public Alumni updateAlumni(
+            @RequestBody Alumni alumni,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        if (authenticatedUserId != null && "ALUMNI".equalsIgnoreCase(authenticatedUserRole)) {
+            Integer authId = Integer.parseInt(authenticatedUserId);
+            if (!authId.equals(alumni.getAlumniId())) {
+                throw new SecurityException("Unauthorized: Cannot modify other alumni profile.");
+            }
+        }
         return alumniService.updateAlumni(alumni);
     }
 
     @PostMapping(value = "/{id}/resume/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadResume(
             @PathVariable Integer id,
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+
+        if (authenticatedUserId != null && "ALUMNI".equalsIgnoreCase(authenticatedUserRole)) {
+            Integer authId = Integer.parseInt(authenticatedUserId);
+            if (!authId.equals(id)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Unauthorized: Cannot modify other alumni resume.");
+            }
+        }
 
         Alumni alumni;
         try {
@@ -136,7 +154,8 @@ public class AlumniController {
         File dir = getUploadDir();
         File fileToServe = null;
         if (targetFileName != null && !targetFileName.trim().isEmpty()) {
-            fileToServe = new File(dir, targetFileName);
+            String safeFileName = new File(targetFileName).getName();
+            fileToServe = new File(dir, safeFileName);
         }
 
         if (fileToServe == null || !fileToServe.exists()) {

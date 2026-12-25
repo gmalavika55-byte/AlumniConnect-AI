@@ -49,17 +49,18 @@ export const AppRoutes = () => {
       {/* Login Page */}
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Protected Routes */}
-      <Route element={<ProtectedRoute />}>
-        {/* Student Module Routes */}
+      {/* Student Module Protected Routes */}
+      <Route element={<ProtectedRoute allowedRoles={['student']} />}>
         <Route path="/student/dashboard" element={<StudentDashboard />} />
         <Route path="/student/profile" element={<StudentProfilePage />} />
         <Route path="/student/events" element={<StudentEventsPage />} />
         <Route path="/student/mentorship" element={<StudentMentorshipPage />} />
         <Route path="/student/mentor/:id" element={<MentorProfilePage />} />
         <Route path="/student/settings" element={<StudentSettingsPage />} />
+      </Route>
 
-        {/* Alumni Module Routes */}
+      {/* Alumni Module Protected Routes */}
+      <Route element={<ProtectedRoute allowedRoles={['alumni']} />}>
         <Route path="/alumni/dashboard" element={<AlumniDashboard />} />
         <Route path="/alumni/profile" element={<AlumniProfilePage />} />
         <Route path="/alumni/mentorship" element={<AlumniMentorshipPage />} />
@@ -67,8 +68,10 @@ export const AppRoutes = () => {
         <Route path="/alumni/events" element={<AlumniEventsPage />} />
         <Route path="/alumni/fundraising" element={<AlumniFundraisingPage />} />
         <Route path="/alumni/settings" element={<AlumniSettingsPage />} />
+      </Route>
 
-        {/* Admin Module Routes */}
+      {/* Admin Module Protected Routes */}
+      <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/admin/students" element={<AdminStudentsPage />} />
         <Route path="/admin/alumni" element={<AdminAlumniPage />} />

@@ -15,6 +15,7 @@ from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_sc
 
 ANALYTICS_SERVICE_URL = os.getenv("ANALYTICS_SERVICE_URL", "http://localhost:8105").strip().rstrip("/")
 AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://localhost:8101").strip().rstrip("/")
+GATEWAY_INTERNAL_SECRET = os.getenv("GATEWAY_INTERNAL_SECRET", "").strip()
 
 # Canonical historical placement outcome records used as initial historical dataset for startup
 DEFAULT_HISTORICAL_OUTCOMES = [
@@ -63,9 +64,13 @@ DEFAULT_HISTORICAL_OUTCOMES = [
 
 def _fetch_json_list(url: str, label: str, timeout: int = 15, max_attempts: int = 2) -> List[Dict[str, Any]]:
     """Fetch a JSON list from an upstream microservice with bounded retry for cold starts."""
+    internal_headers = {
+        "X-Gateway-Secret": GATEWAY_INTERNAL_SECRET,
+        "X-Internal-Service": "true",
+    }
     for attempt in range(1, max_attempts + 1):
         try:
-            response = requests.get(url, timeout=timeout)
+            response = requests.get(url, headers=internal_headers, timeout=timeout)
             if response.status_code == 200:
                 payload = response.json()
                 if isinstance(payload, list):

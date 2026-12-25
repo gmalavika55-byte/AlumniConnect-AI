@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.alumniconnect.auth.entity.Certificate;
 import com.alumniconnect.auth.entity.Student;
+import com.alumniconnect.auth.repository.CertificateRepository;
 import com.alumniconnect.auth.service.CertificateService;
 import com.alumniconnect.auth.service.StudentService;
 
@@ -28,7 +29,19 @@ public class CertificateController {
     private CertificateService certificateService;
 
     @Autowired
+    private CertificateRepository certificateRepository;
+
+    @Autowired
     private StudentService studentService;
+
+    private static void enforceStudentOwnership(Integer targetStudentId, String authenticatedUserId, String authenticatedUserRole) {
+        if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
+            Integer authId = Integer.parseInt(authenticatedUserId);
+            if (!authId.equals(targetStudentId)) {
+                throw new SecurityException("Unauthorized: Cannot access or modify other student's certificates.");
+            }
+        }
+    }
 
     private static File getUploadDir() {
         File dir = new File(System.getProperty("user.dir"), "uploads/certificates");
@@ -39,7 +52,11 @@ public class CertificateController {
     }
 
     @PostMapping("/add")
-    public Certificate addCertificate(@RequestBody Certificate certificate) {
+    public Certificate addCertificate(
+            @RequestBody Certificate certificate,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        enforceStudentOwnership(certificate != null ? certificate.getStudentId() : null, authenticatedUserId, authenticatedUserRole);
         return certificateService.addCertificate(certificate);
     }
 
@@ -50,7 +67,11 @@ public class CertificateController {
             @RequestParam("organization") String organization,
             @RequestParam(value = "issueDate", required = false) String issueDate,
             @RequestParam(value = "url", required = false) String url,
-            @RequestParam(value = "file", required = false) MultipartFile file) {
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+
+        enforceStudentOwnership(studentId, authenticatedUserId, authenticatedUserRole);
 
         try {
             Student student = studentService.getStudentById(studentId);
@@ -112,7 +133,8 @@ public class CertificateController {
         File fileToServe = null;
 
         if (targetFileName != null && !targetFileName.trim().isEmpty()) {
-            fileToServe = new File(dir, targetFileName);
+            String safeFileName = new File(targetFileName).getName();
+            fileToServe = new File(dir, safeFileName);
         }
 
         if (fileToServe == null || !fileToServe.exists()) {
@@ -160,17 +182,39 @@ public class CertificateController {
     }
 
     @GetMapping("/student/{studentId}")
-    public List<Certificate> getCertificatesByStudentId(@PathVariable Integer studentId) {
+    public List<Certificate> getCertificatesByStudentId(
+            @PathVariable Integer studentId,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        enforceStudentOwnership(studentId, authenticatedUserId, authenticatedUserRole);
         return certificateService.getCertificatesByStudentId(studentId);
     }
 
     @PutMapping("/update")
-    public Certificate updateCertificate(@RequestBody Certificate certificate) {
+    public Certificate updateCertificate(
+            @RequestBody Certificate certificate,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
+            if (certificate == null || certificate.getCertificateId() == null) {
+                throw new SecurityException("Unauthorized: Certificate ID is required.");
+            }
+            Certificate existing = certificateRepository.findById(certificate.getCertificateId()).orElse(null);
+            enforceStudentOwnership(existing != null ? existing.getStudentId() : null, authenticatedUserId, authenticatedUserRole);
+            enforceStudentOwnership(certificate.getStudentId() != null ? certificate.getStudentId() : (existing != null ? existing.getStudentId() : null), authenticatedUserId, authenticatedUserRole);
+        }
         return certificateService.updateCertificate(certificate);
     }
 
     @DeleteMapping("/delete/{certificateId}")
-    public String deleteCertificate(@PathVariable Long certificateId) {
+    public String deleteCertificate(
+            @PathVariable Long certificateId,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
+            Certificate existing = certificateRepository.findById(certificateId).orElse(null);
+            enforceStudentOwnership(existing != null ? existing.getStudentId() : null, authenticatedUserId, authenticatedUserRole);
+        }
         certificateService.deleteCertificate(certificateId);
         return "Certificate deleted successfully";
     }

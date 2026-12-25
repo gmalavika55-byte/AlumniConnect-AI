@@ -48,7 +48,7 @@ public class StudentController {
         if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
             Integer authId = Integer.parseInt(authenticatedUserId);
             if (!authId.equals(student.getStudentId())) {
-                throw new RuntimeException("Unauthorized: Cannot modify other student's profile.");
+                throw new SecurityException("Unauthorized: Cannot modify other student's profile.");
             }
         }
         return studentService.updateStudent(student);
@@ -57,7 +57,16 @@ public class StudentController {
     @PostMapping(value = "/{id}/resume/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadResume(
             @PathVariable Integer id,
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+
+        if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
+            Integer authId = Integer.parseInt(authenticatedUserId);
+            if (!authId.equals(id)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Unauthorized: Cannot modify other student resume.");
+            }
+        }
 
         Student student;
         try {
@@ -118,7 +127,17 @@ public class StudentController {
     }
 
     @GetMapping({"/resume/download/{id}", "/{id}/resume"})
-    public ResponseEntity<?> downloadResume(@PathVariable Integer id, @RequestParam(value = "file", required = false) String fileName) {
+    public ResponseEntity<?> downloadResume(
+            @PathVariable Integer id,
+            @RequestParam(value = "file", required = false) String fileName,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
+            Integer authId = Integer.parseInt(authenticatedUserId);
+            if (!authId.equals(id)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Unauthorized: Cannot access other student's resume.");
+            }
+        }
         Student student;
         try {
             student = studentService.getStudentById(id);
@@ -145,7 +164,8 @@ public class StudentController {
         File dir = getUploadDir();
         File fileToServe = null;
         if (targetFileName != null && !targetFileName.trim().isEmpty()) {
-            fileToServe = new File(dir, targetFileName);
+            String safeFileName = new File(targetFileName).getName();
+            fileToServe = new File(dir, safeFileName);
         }
 
         if (fileToServe == null || !fileToServe.exists()) {
@@ -210,7 +230,7 @@ public class StudentController {
         if (authenticatedUserId != null && "STUDENT".equalsIgnoreCase(authenticatedUserRole)) {
             Integer authId = Integer.parseInt(authenticatedUserId);
             if (!authId.equals(id)) {
-                throw new RuntimeException("Unauthorized: Cannot access other student's profile.");
+                throw new SecurityException("Unauthorized: Cannot access other student's profile.");
             }
         }
         return studentService.getStudentById(id);

@@ -34,6 +34,7 @@ services:
     environment:
       AUTH_SERVICE_URL: http://auth-service:8101
       ANALYTICS_SERVICE_URL: http://analytics-service:8105
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
     networks:
       - alconnect-network
 
@@ -54,6 +55,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
       BREVO_SMTP_HOST: ${BREVO_SMTP_HOST:-smtp-relay.brevo.com}
       BREVO_SMTP_PORT: ${BREVO_SMTP_PORT:-587}
       BREVO_SMTP_USERNAME: ${BREVO_SMTP_USERNAME:-}
@@ -89,6 +91,7 @@ services:
       JAAS_APP_ID: ${JAAS_APP_ID:-vpaas-magic-cookie-alumniconnect}
       JAAS_KEY_ID: ${JAAS_KEY_ID:-k_alumniconnect}
       JAAS_PRIVATE_KEY: ${JAAS_PRIVATE_KEY:-}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
     networks:
       - alconnect-network
 
@@ -111,6 +114,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-}
       AUTH_SERVICE_URL: http://auth-service:8101
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
     networks:
       - alconnect-network
 
@@ -135,6 +139,7 @@ services:
       AUTH_SERVICE_URL: http://auth-service:8101
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
     networks:
       - alconnect-network
 
@@ -160,6 +165,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-}
       AUTH_SERVICE_URL: http://auth-service:8101
       EVENT_SERVICE_URL: http://event-service:8103
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
     networks:
       - alconnect-network
 
@@ -195,6 +201,7 @@ services:
       ANALYTICS_SERVICE_URL: http://analytics-service:8105
       AI_SERVICE_URL: http://ai-service:8000
       JWT_SECRET: ${JWT_SECRET}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:80,http://localhost}
     networks:
       - alconnect-network
