@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { message, Spin, Modal } from 'antd';
 import {
@@ -20,30 +20,7 @@ import styles from './StudentDashboard.module.css';
 export const StudentDashboard = () => {
   const navigate = useNavigate();
   const student = authService.getCurrentUser();
-  const studentId = student?.studentId || student?.id || student?.userId;
   const { searchQuery, mentors, events, requests, loading, refreshData } = useAppContext();
-
-  const [registeredEventIds, setRegisteredEventIds] = useState(new Set());
-  const [registrationsLoaded, setRegistrationsLoaded] = useState(false);
-
-  useEffect(() => {
-    if (studentId) {
-      api.get(`/event/registrations/user/student/${studentId}`)
-        .then(res => {
-          const regs = res.data || [];
-          const ids = new Set(
-            regs
-              .map(r => r.eventId || (r.event ? r.event.eventId : null))
-              .filter(Boolean)
-          );
-          setRegisteredEventIds(ids);
-          setRegistrationsLoaded(true);
-        })
-        .catch(err => {
-          console.error('Error fetching student registrations for dashboard:', err);
-        });
-    }
-  }, [studentId, events]);
 
   if (loading) {
     return (
@@ -165,13 +142,7 @@ export const StudentDashboard = () => {
     );
   };
 
-  const isEventRegistered = (event) => {
-    if (!event) return false;
-    if (registrationsLoaded) {
-      return registeredEventIds.has(event.id);
-    }
-    return !!event.registered;
-  };
+  const isEventRegistered = (event) => Boolean(event?.registered);
 
   const upcomingEvents = events
     .filter(e => {

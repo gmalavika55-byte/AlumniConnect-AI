@@ -21,42 +21,43 @@ export const AdminDashboard = () => {
   const navigate = useNavigate();
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
   const [isCreateEventOpen, setIsCreateEventOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+
+  const [sectionStatus, setSectionStatus] = useState({
+    students: { loading: true, hasLoaded: false, error: false },
+    alumni: { loading: true, hasLoaded: false, error: false },
+    mentorships: { loading: true, hasLoaded: false, error: false },
+    events: { loading: true, hasLoaded: false, error: false },
+    donations: { loading: true, hasLoaded: false, error: false },
+    placement: { loading: true, hasLoaded: false, error: false }
+  });
 
   // Dynamic Dashboard Stats State
   const [dashboardStats, setDashboardStats] = useState({
-    totalStudents: 0,
-    totalAlumni: 0,
-    totalMentorships: 0,
-    activeMentorships: 0,
-    totalEvents: 0,
-    totalDonations: 0,
-    formattedDonations: '₹0',
-    placementRate: '94.2%'
+    totalStudents: null,
+    totalAlumni: null,
+    totalMentorships: null,
+    activeMentorships: null,
+    totalEvents: null,
+    totalDonations: null,
+    formattedDonations: null,
+    placementRate: null
   });
 
   // Dynamic Demographics State
-  const [demographics, setDemographics] = useState([
-    { dept: 'CSE', pct: '28%' },
-    { dept: 'IT', pct: '20%' },
-    { dept: 'ECE', pct: '18%' },
-    { dept: 'EEE', pct: '14%' },
-    { dept: 'Mechanical', pct: '12%' },
-    { dept: 'Civil', pct: '8%' }
-  ]);
+  const [demographics, setDemographics] = useState([]);
 
   // Dynamic Alumni Distribution State
-  const [alumniDistribution, setAlumniDistribution] = useState([
-    { label: 'IT Companies', val: '0' },
-    { label: 'Core Companies', val: '0' },
-    { label: 'Higher Studies', val: '0' },
-    { label: 'Entrepreneurs', val: '0' },
-    { label: 'Government Jobs', val: '0' },
-    { label: 'Overseas Alumni', val: '0' }
-  ]);
+  const [alumniDistribution, setAlumniDistribution] = useState([]);
 
   const isMountedRef = useRef(true);
   const abortRef = useRef(null);
+
+  const updateSectionStatus = (key, patch) => {
+    setSectionStatus((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], ...patch }
+    }));
+  };
 
   const fetchDashboardData = async () => {
     if (!isMountedRef.current) return;
@@ -66,43 +67,27 @@ export const AdminDashboard = () => {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    setLoading(true);
-    try {
-      const reqOpts = { signal: controller.signal, isMountedRef };
-      const results = await Promise.allSettled([
-        getWithColdStartRetry('/student/getall', reqOpts),
-        getWithColdStartRetry('/alumni/getall', reqOpts),
-        getWithColdStartRetry('/mentorship/getall', reqOpts),
-        getWithColdStartRetry('/event/getall', reqOpts),
-        getWithColdStartRetry('/fundraising/donations/all', reqOpts),
-        getWithColdStartRetry('/analytics/placement', reqOpts)
-      ]);
+    setSectionStatus((prev) => ({
+      students: { ...prev.students, loading: true, error: false },
+      alumni: { ...prev.alumni, loading: true, error: false },
+      mentorships: { ...prev.mentorships, loading: true, error: false },
+      events: { ...prev.events, loading: true, error: false },
+      donations: { ...prev.donations, loading: true, error: false },
+      placement: { ...prev.placement, loading: true, error: false }
+    }));
 
-      if (!isMountedRef.current || controller.signal.aborted) return;
+    const isStale = () =>
+      !isMountedRef.current || controller.signal.aborted || abortRef.current !== controller;
 
-      const [
-        studentsRes,
-        alumniRes,
-        mentorshipsRes,
-        eventsRes,
-        donationsRes,
-        placementRes
-      ] = results;
+    const reqOpts = { signal: controller.signal, isMountedRef };
 
-      const allRejected = results.every(
-        (res) => res.status === 'rejected' && !isRequestAborted(res.reason, controller.signal)
-      );
-      if (allRejected) {
-        message.error('Failed to refresh system statistics.');
-        return;
-      }
-
-      const statsPatch = {};
-
-      if (studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value.data)) {
-        const studentList = studentsRes.value.data;
-        statsPatch.totalStudents = studentList.length;
-
+    const studentsTask = getWithColdStartRetry('/student/getall', reqOpts)
+      .then((res) => {
+        if (isStale()) return { status: 'aborted' };
+        if (!Array.isArray(res?.data)) {
+          throw new Error('Invalid students payload');
+        }
+        const studentList = res.data;
         const deptCounts = {};
         studentList.forEach(s => {
           const dept = s.department || 'Other';
@@ -128,15 +113,24 @@ export const AdminDashboard = () => {
           return { dept: d.dept, pct: `${pct}%` };
         });
 
-        if (calculatedDemographics.some(d => parseInt(d.pct, 10) > 0)) {
-          setDemographics(calculatedDemographics);
+        setDashboardStats((prev) => ({ ...prev, totalStudents: studentList.length }));
+        setDemographics(calculatedDemographics);
+        updateSectionStatus('students', { loading: false, hasLoaded: true, error: false });
+        return { status: 'fulfilled' };
+      })
+      .catch((err) => {
+        if (isStale() || isRequestAborted(err, controller.signal)) return { status: 'aborted' };
+        updateSectionStatus('students', { loading: false, error: true });
+        return { status: 'rejected', reason: err };
+      });
+
+    const alumniTask = getWithColdStartRetry('/alumni/getall', reqOpts)
+      .then((res) => {
+        if (isStale()) return { status: 'aborted' };
+        if (!Array.isArray(res?.data)) {
+          throw new Error('Invalid alumni payload');
         }
-      }
-
-      if (alumniRes.status === 'fulfilled' && Array.isArray(alumniRes.value.data)) {
-        const alumniList = alumniRes.value.data;
-        statsPatch.totalAlumni = alumniList.length;
-
+        const alumniList = res.data;
         const totalAlumniCount = alumniList.length;
         let itCount = 0;
         let coreCount = 0;
@@ -182,22 +176,63 @@ export const AdminDashboard = () => {
             { label: 'Overseas Alumni', val: '0' }
           ]);
         }
-      }
 
-      if (mentorshipsRes.status === 'fulfilled' && Array.isArray(mentorshipsRes.value.data)) {
-        const mentorshipList = mentorshipsRes.value.data;
-        statsPatch.totalMentorships = mentorshipList.length;
-        statsPatch.activeMentorships = mentorshipList.filter(
-          m => String(m.status).toUpperCase() === 'ACCEPTED'
-        ).length;
-      }
+        setDashboardStats((prev) => ({ ...prev, totalAlumni: totalAlumniCount }));
+        updateSectionStatus('alumni', { loading: false, hasLoaded: true, error: false });
+        return { status: 'fulfilled' };
+      })
+      .catch((err) => {
+        if (isStale() || isRequestAborted(err, controller.signal)) return { status: 'aborted' };
+        updateSectionStatus('alumni', { loading: false, error: true });
+        return { status: 'rejected', reason: err };
+      });
 
-      if (eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value.data)) {
-        statsPatch.totalEvents = eventsRes.value.data.length;
-      }
+    const mentorshipsTask = getWithColdStartRetry('/mentorship/getall', reqOpts)
+      .then((res) => {
+        if (isStale()) return { status: 'aborted' };
+        if (!Array.isArray(res?.data)) {
+          throw new Error('Invalid mentorships payload');
+        }
+        const mentorshipList = res.data;
+        setDashboardStats((prev) => ({
+          ...prev,
+          totalMentorships: mentorshipList.length,
+          activeMentorships: mentorshipList.filter(
+            m => String(m.status).toUpperCase() === 'ACCEPTED'
+          ).length
+        }));
+        updateSectionStatus('mentorships', { loading: false, hasLoaded: true, error: false });
+        return { status: 'fulfilled' };
+      })
+      .catch((err) => {
+        if (isStale() || isRequestAborted(err, controller.signal)) return { status: 'aborted' };
+        updateSectionStatus('mentorships', { loading: false, error: true });
+        return { status: 'rejected', reason: err };
+      });
 
-      if (donationsRes.status === 'fulfilled' && Array.isArray(donationsRes.value.data)) {
-        const donationList = donationsRes.value.data;
+    const eventsTask = getWithColdStartRetry('/event/getall', reqOpts)
+      .then((res) => {
+        if (isStale()) return { status: 'aborted' };
+        if (!Array.isArray(res?.data)) {
+          throw new Error('Invalid events payload');
+        }
+        setDashboardStats((prev) => ({ ...prev, totalEvents: res.data.length }));
+        updateSectionStatus('events', { loading: false, hasLoaded: true, error: false });
+        return { status: 'fulfilled' };
+      })
+      .catch((err) => {
+        if (isStale() || isRequestAborted(err, controller.signal)) return { status: 'aborted' };
+        updateSectionStatus('events', { loading: false, error: true });
+        return { status: 'rejected', reason: err };
+      });
+
+    const donationsTask = getWithColdStartRetry('/fundraising/donations/all', reqOpts)
+      .then((res) => {
+        if (isStale()) return { status: 'aborted' };
+        if (!Array.isArray(res?.data)) {
+          throw new Error('Invalid donations payload');
+        }
+        const donationList = res.data;
         const totalDonationsAmount = donationList.reduce((sum, d) => {
           const pStatus = String(d.paymentStatus || 'COMPLETED').toUpperCase();
           if (pStatus === 'COMPLETED' || pStatus === 'SUCCESS') {
@@ -215,25 +250,48 @@ export const AdminDashboard = () => {
           formattedDonations = `₹${(totalDonationsAmount / 1000).toFixed(1)}k`;
         }
 
-        statsPatch.totalDonations = totalDonationsAmount;
-        statsPatch.formattedDonations = formattedDonations;
-      }
+        setDashboardStats((prev) => ({
+          ...prev,
+          totalDonations: totalDonationsAmount,
+          formattedDonations
+        }));
+        updateSectionStatus('donations', { loading: false, hasLoaded: true, error: false });
+        return { status: 'fulfilled' };
+      })
+      .catch((err) => {
+        if (isStale() || isRequestAborted(err, controller.signal)) return { status: 'aborted' };
+        updateSectionStatus('donations', { loading: false, error: true });
+        return { status: 'rejected', reason: err };
+      });
 
-      if (placementRes.status === 'fulfilled' && placementRes.value.data?.overallPlacementRate) {
-        statsPatch.placementRate = `${placementRes.value.data.overallPlacementRate}%`;
-      }
+    const placementTask = getWithColdStartRetry('/analytics/placement', reqOpts)
+      .then((res) => {
+        if (isStale()) return { status: 'aborted' };
+        const rawRate = res?.data?.overallPlacementRate;
+        if (rawRate === undefined || rawRate === null) {
+          throw new Error('Invalid placement analytics payload');
+        }
+        setDashboardStats((prev) => ({ ...prev, placementRate: `${rawRate}%` }));
+        updateSectionStatus('placement', { loading: false, hasLoaded: true, error: false });
+        return { status: 'fulfilled' };
+      })
+      .catch((err) => {
+        if (isStale() || isRequestAborted(err, controller.signal)) return { status: 'aborted' };
+        updateSectionStatus('placement', { loading: false, error: true });
+        return { status: 'rejected', reason: err };
+      });
 
-      if (Object.keys(statsPatch).length > 0) {
-        setDashboardStats(prev => ({ ...prev, ...statsPatch }));
-      }
-    } catch (err) {
-      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
-      console.error('Error loading Admin Dashboard data:', err);
+    const outcomes = await Promise.all([
+      studentsTask,
+      alumniTask,
+      mentorshipsTask,
+      eventsTask,
+      donationsTask,
+      placementTask
+    ]);
+
+    if (!isStale() && outcomes.every((o) => o.status === 'rejected')) {
       message.error('Failed to refresh system statistics.');
-    } finally {
-      if (isMountedRef.current && abortRef.current === controller) {
-        setLoading(false);
-      }
     }
   };
 
@@ -250,12 +308,12 @@ export const AdminDashboard = () => {
   const handleExportData = () => {
     const headers = ['Category', 'Total Count', 'Status'];
     const rows = [
-      ['Students', String(dashboardStats.totalStudents), 'Active'],
-      ['Alumni', String(dashboardStats.totalAlumni), 'Verified'],
-      ['Mentorships', String(dashboardStats.totalMentorships), 'Active'],
-      ['Events', String(dashboardStats.totalEvents), 'Published'],
-      ['Donations (INR)', String(dashboardStats.totalDonations), 'Received'],
-      ['Placement Rate', dashboardStats.placementRate, 'Target Met']
+      ['Students', dashboardStats.totalStudents !== null ? String(dashboardStats.totalStudents) : 'Unavailable', 'Active'],
+      ['Alumni', dashboardStats.totalAlumni !== null ? String(dashboardStats.totalAlumni) : 'Unavailable', 'Verified'],
+      ['Mentorships', dashboardStats.totalMentorships !== null ? String(dashboardStats.totalMentorships) : 'Unavailable', 'Active'],
+      ['Events', dashboardStats.totalEvents !== null ? String(dashboardStats.totalEvents) : 'Unavailable', 'Published'],
+      ['Donations (INR)', dashboardStats.totalDonations !== null ? String(dashboardStats.totalDonations) : 'Unavailable', 'Received'],
+      ['Placement Rate', dashboardStats.placementRate ?? 'Unavailable', 'Target Met']
     ];
     downloadCsv('AlumniConnect_System_Report.csv', rows, headers);
     message.success('System report CSV exported successfully!');
@@ -295,7 +353,11 @@ export const AdminDashboard = () => {
           </div>
           <div className={styles.statLabel}>TOTAL STUDENTS</div>
           <div className={styles.statValue}>
-            {loading ? <Spin size="small" /> : dashboardStats.totalStudents.toLocaleString()}
+            {sectionStatus.students.loading && !sectionStatus.students.hasLoaded
+              ? <Spin size="small" />
+              : dashboardStats.totalStudents !== null
+                ? dashboardStats.totalStudents.toLocaleString()
+                : '—'}
           </div>
           <button
             className={styles.cardActionBtn}
@@ -322,7 +384,11 @@ export const AdminDashboard = () => {
           </div>
           <div className={styles.statLabel}>TOTAL ALUMNI</div>
           <div className={styles.statValue}>
-            {loading ? <Spin size="small" /> : dashboardStats.totalAlumni.toLocaleString()}
+            {sectionStatus.alumni.loading && !sectionStatus.alumni.hasLoaded
+              ? <Spin size="small" />
+              : dashboardStats.totalAlumni !== null
+                ? dashboardStats.totalAlumni.toLocaleString()
+                : '—'}
           </div>
           <button
             className={styles.cardActionBtn}
@@ -349,7 +415,11 @@ export const AdminDashboard = () => {
           </div>
           <div className={styles.statLabel}>MENTORSHIPS</div>
           <div className={styles.statValue}>
-            {loading ? <Spin size="small" /> : dashboardStats.totalMentorships.toLocaleString()}
+            {sectionStatus.mentorships.loading && !sectionStatus.mentorships.hasLoaded
+              ? <Spin size="small" />
+              : dashboardStats.totalMentorships !== null
+                ? dashboardStats.totalMentorships.toLocaleString()
+                : '—'}
           </div>
           <button
             className={styles.cardActionBtn}
@@ -376,7 +446,11 @@ export const AdminDashboard = () => {
           </div>
           <div className={styles.statLabel}>TOTAL EVENTS</div>
           <div className={styles.statValue}>
-            {loading ? <Spin size="small" /> : dashboardStats.totalEvents.toLocaleString()}
+            {sectionStatus.events.loading && !sectionStatus.events.hasLoaded
+              ? <Spin size="small" />
+              : dashboardStats.totalEvents !== null
+                ? dashboardStats.totalEvents.toLocaleString()
+                : '—'}
           </div>
           <button
             className={styles.cardActionBtn}
@@ -403,7 +477,9 @@ export const AdminDashboard = () => {
           </div>
           <div className={styles.statLabel}>DONATIONS</div>
           <div className={styles.statValue}>
-            {loading ? <Spin size="small" /> : dashboardStats.formattedDonations}
+            {sectionStatus.donations.loading && !sectionStatus.donations.hasLoaded
+              ? <Spin size="small" />
+              : dashboardStats.formattedDonations ?? '—'}
           </div>
           <button
             className={styles.cardActionBtn}
@@ -430,7 +506,9 @@ export const AdminDashboard = () => {
           </div>
           <div className={styles.statLabel}>PLACEMENT RATE</div>
           <div className={styles.statValue}>
-            {loading ? <Spin size="small" /> : dashboardStats.placementRate}
+            {sectionStatus.placement.loading && !sectionStatus.placement.hasLoaded
+              ? <Spin size="small" />
+              : dashboardStats.placementRate ?? '—'}
           </div>
           <button
             className={styles.cardActionBtn}
@@ -460,8 +538,12 @@ export const AdminDashboard = () => {
           </div>
 
           <div className={styles.demoList}>
-            {loading ? (
+            {sectionStatus.students.loading && !sectionStatus.students.hasLoaded ? (
               <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
+            ) : !sectionStatus.students.hasLoaded ? (
+              <div style={{ textAlign: 'center', padding: 24, color: 'var(--ac-text-secondary)', fontSize: 13 }}>
+                Unable to load student demographics right now.
+              </div>
             ) : (
               demographics.map((item) => (
                 <div key={item.dept} className={styles.demoRow}>
@@ -491,8 +573,12 @@ export const AdminDashboard = () => {
           </div>
 
           <div className={styles.distList}>
-            {loading ? (
+            {sectionStatus.alumni.loading && !sectionStatus.alumni.hasLoaded ? (
               <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
+            ) : !sectionStatus.alumni.hasLoaded ? (
+              <div style={{ textAlign: 'center', padding: 24, color: 'var(--ac-text-secondary)', fontSize: 13 }}>
+                Unable to load alumni distribution right now.
+              </div>
             ) : (
               alumniDistribution.map((item) => (
                 <div key={item.label} className={styles.distRow}>
