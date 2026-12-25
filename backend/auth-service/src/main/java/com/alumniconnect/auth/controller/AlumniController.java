@@ -1,14 +1,9 @@
 package com.alumniconnect.auth.controller;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +14,7 @@ import com.alumniconnect.auth.entity.Alumni;
 import com.alumniconnect.auth.entity.LoginRequest;
 import com.alumniconnect.auth.exception.ResourceNotFoundException;
 import com.alumniconnect.auth.service.AlumniService;
+import com.alumniconnect.auth.service.StoredResumeService;
 
 @RestController
 @RequestMapping("/alumni")
@@ -26,6 +22,9 @@ public class AlumniController {
 
     @Autowired
     private AlumniService alumniService;
+
+    @Autowired
+    private StoredResumeService storedResumeService;
 
     private static File getUploadDir() {
         File dir = new File(System.getProperty("user.dir"), "uploads/resumes");
@@ -61,64 +60,19 @@ public class AlumniController {
             @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
             @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
 
-        if (authenticatedUserId != null && "ALUMNI".equalsIgnoreCase(authenticatedUserRole)) {
-            Integer authId = Integer.parseInt(authenticatedUserId);
-            if (!authId.equals(id)) {
+        if ("ALUMNI".equalsIgnoreCase(authenticatedUserRole != null ? authenticatedUserRole.trim() : "")) {
+            if (authenticatedUserId == null || !authenticatedUserId.trim().equals(String.valueOf(id))) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Unauthorized: Cannot modify other alumni resume.");
             }
         }
 
-        Alumni alumni;
         try {
-            alumni = alumniService.getAlumniById(id);
+            Alumni updated = storedResumeService.saveAlumniResume(id, file);
+            return ResponseEntity.ok(updated);
         } catch (ResourceNotFoundException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Alumni not found with ID: " + id);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Alumni not found with ID: " + id);
-        }
-
-        if (file == null || file.isEmpty()) {
-            return ResponseEntity.badRequest().body("Please select a file to upload.");
-        }
-        if (file.getSize() > 5 * 1024 * 1024) {
-            return ResponseEntity.badRequest().body("File size exceeds maximum limit of 5 MB.");
-        }
-
-        String originalFilename = file.getOriginalFilename();
-        String ext = (originalFilename != null && originalFilename.contains("."))
-                ? originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase()
-                : "";
-        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
-
-        boolean isPdf = ext.equals(".pdf") || contentType.contains("pdf");
-        boolean isDoc = ext.equals(".doc") || contentType.contains("msword");
-        boolean isDocx = ext.equals(".docx") || contentType.contains("wordprocessingml") || contentType.contains("officedocument");
-
-        if (!isPdf && !isDoc && !isDocx) {
-            return ResponseEntity.badRequest().body("Invalid file format. Only PDF, DOC, and DOCX files are allowed.");
-        }
-
-        if (ext.isEmpty()) {
-            if (isPdf) ext = ".pdf";
-            else if (isDoc) ext = ".doc";
-            else if (isDocx) ext = ".docx";
-        }
-
-        try {
-            File dir = getUploadDir();
-            String savedFileName = "alumni_" + id + "_" + System.currentTimeMillis() + ext;
-            File dest = new File(dir, savedFileName);
-            Files.write(dest.toPath(), file.getBytes());
-
-            String safeName = (originalFilename != null && !originalFilename.trim().isEmpty() && !originalFilename.equalsIgnoreCase("blob"))
-                    ? originalFilename
-                    : ("Alumni_Resume" + ext);
-
-            alumni.setResumeName(safeName);
-            alumni.setResumeUrl("/alumni/resume/download/" + id + "?file=" + savedFileName);
-            Alumni updated = alumniService.updateAlumni(alumni);
-
-            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -127,7 +81,24 @@ public class AlumniController {
     }
 
     @GetMapping({"/resume/download/{id}", "/{id}/resume"})
-    public ResponseEntity<?> downloadResume(@PathVariable Integer id, @RequestParam(value = "file", required = false) String fileName) {
+    public ResponseEntity<?> downloadResume(
+            @PathVariable Integer id,
+            @RequestParam(value = "file", required = false) String fileName,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        String role = authenticatedUserRole != null ? authenticatedUserRole.trim().toUpperCase() : "";
+        if ("ADMIN".equals(role)) {
+            // Admin may download any alumni resume
+        } else if ("ALUMNI".equals(role)) {
+            if (authenticatedUserId == null || !authenticatedUserId.trim().equals(String.valueOf(id))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Unauthorized: Cannot access another alumni's resume.");
+            }
+        } else {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Unauthorized: Insufficient role to access alumni resume.");
+        }
+
         Alumni alumni;
         try {
             alumni = alumniService.getAlumniById(id);
@@ -135,75 +106,14 @@ public class AlumniController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Alumni not found with ID: " + id);
         }
 
-        String resumeUrl = alumni.getResumeUrl();
-        if (resumeUrl == null || resumeUrl.trim().isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No resume recorded for alumni.");
-        }
-
-        if (resumeUrl.startsWith("http://") || resumeUrl.startsWith("https://")) {
-            return ResponseEntity.status(HttpStatus.FOUND)
-                    .header(HttpHeaders.LOCATION, resumeUrl)
-                    .build();
-        }
-
-        String targetFileName = fileName;
-        if (targetFileName == null && resumeUrl.contains("file=")) {
-            targetFileName = resumeUrl.substring(resumeUrl.indexOf("file=") + 5);
-        }
-
-        File dir = getUploadDir();
-        File fileToServe = null;
-        if (targetFileName != null && !targetFileName.trim().isEmpty()) {
-            String safeFileName = new File(targetFileName).getName();
-            fileToServe = new File(dir, safeFileName);
-        }
-
-        if (fileToServe == null || !fileToServe.exists()) {
-            if (dir.exists() && dir.isDirectory()) {
-                File[] matches = dir.listFiles((d, name) -> name.startsWith("alumni_" + id + "_"));
-                if (matches != null && matches.length > 0) {
-                    fileToServe = matches[matches.length - 1];
-                }
-            }
-        }
-
-        if (fileToServe == null || !fileToServe.exists()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Resume file not found on disk.");
-        }
-
-        try {
-            InputStreamResource resource = new InputStreamResource(new FileInputStream(fileToServe));
-            String fname = fileToServe.getName().toLowerCase();
-            String mimeType = Files.probeContentType(fileToServe.toPath());
-            String disposition = "inline";
-
-            if (fname.endsWith(".pdf")) {
-                mimeType = "application/pdf";
-                disposition = "inline";
-            } else if (fname.endsWith(".doc")) {
-                mimeType = "application/msword";
-                disposition = "attachment";
-            } else if (fname.endsWith(".docx")) {
-                mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-                disposition = "attachment";
-            } else if (mimeType == null) {
-                mimeType = "application/octet-stream";
-                disposition = "attachment";
-            }
-
-            String displayFilename = alumni.getResumeName() != null && !alumni.getResumeName().trim().isEmpty()
-                    ? alumni.getResumeName()
-                    : fileToServe.getName();
-
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition + "; filename=\"" + displayFilename + "\"")
-                    .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition, Content-Type")
-                    .contentType(MediaType.parseMediaType(mimeType))
-                    .contentLength(fileToServe.length())
-                    .body(resource);
-        } catch (IOException e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to read file.");
-        }
+        return storedResumeService.buildResumeDownloadResponse(
+                "ALUMNI",
+                id,
+                alumni.getResumeUrl(),
+                alumni.getResumeName(),
+                fileName,
+                getUploadDir(),
+                "alumni_" + id + "_");
     }
 
     @DeleteMapping("/delete/{id}")

@@ -108,6 +108,8 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
         return path.startsWith("/alumni/update")
                 || path.startsWith("/alumni/login")
                 || path.matches("^/alumni/[^/]+/resume/upload.*")
+                || path.startsWith("/alumni/resume/download")
+                || path.matches("^/alumni/[^/]+/resume/?$")
                 || path.startsWith("/student/directory");
     }
 

@@ -12,6 +12,8 @@ import com.alumniconnect.auth.service.StudentService;
 
 import com.alumniconnect.auth.repository.AlumniRepository;
 import com.alumniconnect.auth.repository.AdminRepository;
+import com.alumniconnect.auth.repository.StoredResumeRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StudentServiceImpl implements StudentService {
@@ -30,6 +32,9 @@ public class StudentServiceImpl implements StudentService {
 
     @Autowired
     private com.alumniconnect.auth.repository.NotificationRepository notificationRepository;
+
+    @Autowired(required = false)
+    private StoredResumeRepository storedResumeRepository;
 
     @Override
     public Student addStudent(Student student) {
@@ -64,6 +69,7 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
     public Student updateStudent(Student student) {
         // Retrieve existing and preserve hashed password if not modified
         Student existing = studentRepository.findById(student.getStudentId())
@@ -74,6 +80,13 @@ public class StudentServiceImpl implements StudentService {
         } else {
             student.setPassword(existing.getPassword());
         }
+
+        String nextUrl = student.getResumeUrl() != null ? student.getResumeUrl().trim() : "";
+        boolean clearedOrExternal = nextUrl.isEmpty() || nextUrl.startsWith("http://") || nextUrl.startsWith("https://");
+        if (clearedOrExternal && storedResumeRepository != null) {
+            storedResumeRepository.deleteByOwnerTypeAndOwnerId("STUDENT", student.getStudentId());
+        }
+
         return studentRepository.save(student);
     }
 
@@ -140,7 +153,20 @@ public class StudentServiceImpl implements StudentService {
             // Ignore if table does not exist
         }
 
-        // 7. Delete student entity
+        // 7. Delete stored resume binary if present
+        if (storedResumeRepository != null) {
+            storedResumeRepository.deleteByOwnerTypeAndOwnerId("STUDENT", studentId);
+        } else {
+            try {
+                entityManager.createNativeQuery("DELETE FROM STORED_RESUME WHERE OWNER_TYPE = 'STUDENT' AND OWNER_ID = :studentId")
+                        .setParameter("studentId", studentId)
+                        .executeUpdate();
+            } catch (Exception e) {
+                // Ignore if table does not exist
+            }
+        }
+
+        // 8. Delete student entity
         studentRepository.delete(student);
     }
 
