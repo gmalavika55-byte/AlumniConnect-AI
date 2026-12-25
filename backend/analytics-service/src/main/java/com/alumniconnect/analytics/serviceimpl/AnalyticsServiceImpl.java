@@ -1,5 +1,7 @@
 package com.alumniconnect.analytics.serviceimpl;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,6 +10,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
+import com.alumniconnect.analytics.entity.CareerOutcome;
+import com.alumniconnect.analytics.repository.CareerOutcomeRepository;
 import com.alumniconnect.analytics.service.AnalyticsService;
 
 @Service
@@ -15,6 +19,9 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     @Autowired
     private RestTemplate restTemplate;
+
+    @Autowired
+    private CareerOutcomeRepository careerOutcomeRepository;
 
     @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
@@ -150,9 +157,46 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             }
         }
 
-        double placementRate = totalAlumni > 0 ? 94.2 : 0.0;
-        double avgSalary = totalAlumni > 0 ? 12.5 : 0.0; // LPA
-        double maxSalary = totalAlumni > 0 ? 48.0 : 0.0; // LPA
+        List<CareerOutcome> outcomes = careerOutcomeRepository != null
+                ? careerOutcomeRepository.findAll()
+                : Collections.emptyList();
+
+        int totalOutcomes = 0;
+        int placedCount = 0;
+        double placedSalarySum = 0.0;
+        int placedSalaryCount = 0;
+        Double maxPlacedSalary = null;
+
+        if (outcomes != null) {
+            for (CareerOutcome outcome : outcomes) {
+                if (outcome == null) continue;
+                totalOutcomes++;
+                String status = outcome.getPlacementStatus() != null
+                        ? outcome.getPlacementStatus().trim()
+                        : "";
+                if ("PLACED".equalsIgnoreCase(status)) {
+                    placedCount++;
+                    Double pkg = outcome.getPackageLpa();
+                    if (pkg != null) {
+                        placedSalarySum += pkg;
+                        placedSalaryCount++;
+                        if (maxPlacedSalary == null || pkg > maxPlacedSalary) {
+                            maxPlacedSalary = pkg;
+                        }
+                    }
+                }
+            }
+        }
+
+        double placementRate = totalOutcomes > 0
+                ? roundScale((placedCount * 100.0) / totalOutcomes, 1)
+                : 0.0;
+        double avgSalary = placedSalaryCount > 0
+                ? roundScale(placedSalarySum / placedSalaryCount, 2)
+                : 0.0;
+        double maxSalary = maxPlacedSalary != null
+                ? roundScale(maxPlacedSalary, 2)
+                : 0.0;
 
         result.put("overallPlacementRate", placementRate);
         result.put("totalStudentsCount", totalStudents);
@@ -163,6 +207,10 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         result.put("placementDrives", drives);
 
         return result;
+    }
+
+    private double roundScale(double value, int scale) {
+        return BigDecimal.valueOf(value).setScale(scale, RoundingMode.HALF_UP).doubleValue();
     }
 
     private String normalizeSkill(String skill) {
