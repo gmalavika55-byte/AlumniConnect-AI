@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { message, Spin } from 'antd';
 import {
@@ -64,9 +64,24 @@ export const AlumniStudentProfilePage = () => {
     );
   };
 
+  const blobUrlsRef = useRef([]);
+
+  useEffect(() => {
+    return () => {
+      blobUrlsRef.current.forEach((blobUrl) => {
+        try {
+          URL.revokeObjectURL(blobUrl);
+        } catch {
+          // Ignore revoke errors
+        }
+      });
+      blobUrlsRef.current = [];
+    };
+  }, []);
+
   useEffect(() => {
     const studentIdToFetch = location.state?.student?.studentId || id;
-    if (studentIdToFetch) {
+    if (studentIdToFetch && studentIdToFetch !== 'undefined') {
       setLoading(true);
       api.get(`/student/get/${studentIdToFetch}`)
         .then(res => {
@@ -85,16 +100,75 @@ export const AlumniStudentProfilePage = () => {
     }
   }, [id, location.state]);
 
-  const openSafeResumeUrl = (url) => {
+  const openSafeResumeUrl = async (url) => {
     if (!url || typeof url !== 'string' || url.trim() === '' || url === '#') {
       message.warning('Resume link / document URL is not available.');
       return;
     }
     const trimmed = url.trim();
-    const fullUrl = (trimmed.startsWith('http://') || trimmed.startsWith('https://'))
-      ? trimmed
-      : `https://${trimmed}`;
-    window.open(fullUrl, '_blank', 'noopener,noreferrer');
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      window.open(trimmed, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const normalized = trimmed.replace(/^\/+/, '');
+    const isProtectedBackendPath =
+      trimmed.startsWith('/') ||
+      normalized.startsWith('student/') ||
+      normalized.startsWith('certificate/') ||
+      normalized.startsWith('alumni/');
+
+    if (!isProtectedBackendPath) {
+      window.open(`https://${trimmed}`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const apiPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    const hideLoading = message.loading('Retrieving document...', 0);
+
+    try {
+      const response = await api.get(apiPath, { responseType: 'blob' });
+      const contentType = response.headers['content-type'] || 'application/pdf';
+      const disposition = response.headers['content-disposition'] || '';
+
+      const blob = new Blob([response.data], { type: contentType });
+      const blobUrl = URL.createObjectURL(blob);
+      blobUrlsRef.current.push(blobUrl);
+
+      if (disposition.includes('attachment') || contentType.includes('msword') || contentType.includes('wordprocessingml')) {
+        let filename = 'document';
+        const filenameMatch = disposition.match(/filename="?([^"]+)"?/);
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1];
+        }
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => {
+          URL.revokeObjectURL(blobUrl);
+          blobUrlsRef.current = blobUrlsRef.current.filter((u) => u !== blobUrl);
+        }, 1000);
+      } else {
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      console.error('Error retrieving document:', err);
+      const status = err.response?.status;
+      if (status === 404) {
+        message.error('Document file not found on server.');
+      } else if (status === 401) {
+        message.error('Session expired. Please log in again.');
+      } else if (status === 403) {
+        message.error('Unauthorized access to document.');
+      } else {
+        message.error('Failed to retrieve document.');
+      }
+    } finally {
+      hideLoading();
+    }
   };
 
   return (

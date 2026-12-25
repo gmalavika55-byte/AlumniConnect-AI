@@ -156,6 +156,51 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    public com.alumniconnect.auth.entity.PageResponse<com.alumniconnect.auth.entity.StudentDirectoryDTO> searchStudentDirectory(
+            String search,
+            int page,
+            int size) {
+
+        int safePage = Math.max(page, 0);
+        int safeSize = (size <= 0) ? 10 : Math.min(size, 50);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                safePage,
+                safeSize,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "name")
+        );
+
+        org.springframework.data.jpa.domain.Specification<Student> spec = (root, query, cb) -> {
+            if (search == null || search.trim().isEmpty()) {
+                return cb.conjunction();
+            }
+            String pattern = "%" + search.trim().toLowerCase() + "%";
+            return cb.or(
+                    cb.like(cb.lower(cb.coalesce(root.get("name"), "")), pattern),
+                    cb.like(cb.lower(cb.coalesce(root.get("department"), "")), pattern),
+                    cb.like(cb.lower(cb.coalesce(root.get("course"), "")), pattern),
+                    cb.like(cb.lower(cb.coalesce(root.get("skills"), "")), pattern),
+                    cb.like(cb.lower(cb.coalesce(root.get("careerGoal"), "")), pattern)
+            );
+        };
+
+        org.springframework.data.domain.Page<Student> resultPage = studentRepository.findAll(spec, pageable);
+        java.util.List<com.alumniconnect.auth.entity.StudentDirectoryDTO> dtoList = resultPage.getContent()
+                .stream()
+                .map(com.alumniconnect.auth.entity.StudentDirectoryDTO::new)
+                .toList();
+
+        return new com.alumniconnect.auth.entity.PageResponse<>(
+                dtoList,
+                resultPage.getNumber(),
+                resultPage.getSize(),
+                resultPage.getTotalElements(),
+                resultPage.getTotalPages(),
+                resultPage.hasNext(),
+                resultPage.hasPrevious()
+        );
+    }
+
+    @Override
     public Student getStudentByEmail(String email) {
         if (email == null) return null;
         String trimmed = email.trim();

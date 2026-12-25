@@ -158,6 +158,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
                 || path.startsWith("/alumni/update")
                 || path.startsWith("/alumni/login")
                 || path.matches("^/alumni/[^/]+/resume/upload.*")
+                || path.startsWith("/student/directory")
                 || path.startsWith("/fundraising/donate")
                 || path.startsWith("/fundraising/donations/alumni")
                 || path.startsWith("/fundraising/payment");

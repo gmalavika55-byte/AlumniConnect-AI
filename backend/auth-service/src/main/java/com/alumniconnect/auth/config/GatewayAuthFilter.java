@@ -107,7 +107,8 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
     private boolean isAdminOrAlumniPath(String path) {
         return path.startsWith("/alumni/update")
                 || path.startsWith("/alumni/login")
-                || path.matches("^/alumni/[^/]+/resume/upload.*");
+                || path.matches("^/alumni/[^/]+/resume/upload.*")
+                || path.startsWith("/student/directory");
     }
 
     private boolean isStudentOrAdminPath(String path) {

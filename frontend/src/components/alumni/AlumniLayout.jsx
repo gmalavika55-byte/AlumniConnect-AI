@@ -18,6 +18,7 @@ import { FaGraduationCap } from 'react-icons/fa';
 import { authService } from '../../services/authService';
 import { useTranslation, useAppContext } from '../../context/AppContext';
 import { handleNotificationNavigation } from '../../utils/notificationNavigation';
+import api from '../../services/api';
 import styles from './AlumniLayout.module.css';
 
 // Helper: derive initials from a name string
@@ -35,6 +36,8 @@ export const AlumniLayout = ({ children, onSearch }) => {
   const notifContainerRef = useRef(null);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const searchContainerRef = useRef(null);
+  const [directoryStudents, setDirectoryStudents] = useState([]);
+  const [searchingStudents, setSearchingStudents] = useState(false);
 
   // Clear search query whenever pathname changes
   useEffect(() => {
@@ -97,15 +100,79 @@ export const AlumniLayout = ({ children, onSearch }) => {
   // ── Alumni Global Search Filters ──
   const query = (searchQuery || '').trim().toLowerCase();
 
-  // Search mentorship students (from shared context)
-  const matchedStudents = query
-    ? alumniRequests.filter(r =>
-        r.studentName.toLowerCase().includes(query) ||
-        r.dept.toLowerCase().includes(query) ||
-        r.topic.toLowerCase().includes(query) ||
-        r.skills.some(s => s.toLowerCase().includes(query))
-      )
-    : [];
+  // Search full student directory via RBAC-protected /student/directory endpoint
+  useEffect(() => {
+    const trimmed = (searchQuery || '').trim();
+    if (!trimmed) {
+      setDirectoryStudents([]);
+      setSearchingStudents(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearchingStudents(true);
+      try {
+        const res = await api.get('/student/directory', {
+          params: { search: trimmed, page: 0, size: 8 },
+          signal: controller.signal
+        });
+        const content = Array.isArray(res.data?.content) ? res.data.content : [];
+        if (!controller.signal.aborted) {
+          setDirectoryStudents(content);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted && err.name !== 'CanceledError' && err.name !== 'AbortError' && err.code !== 'ERR_CANCELED') {
+          setDirectoryStudents([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearchingStudents(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
+  // Combine mentorship students (having valid studentId) and student directory matches without duplicates
+  const matchedStudents = React.useMemo(() => {
+    if (!query) return [];
+    const byStudentId = new Map();
+
+    alumniRequests.forEach((r) => {
+      if (!r?.studentId) return;
+      const matches =
+        (r.studentName || '').toLowerCase().includes(query) ||
+        (r.dept || '').toLowerCase().includes(query) ||
+        (r.topic || '').toLowerCase().includes(query) ||
+        (r.skills || []).some((s) => String(s).toLowerCase().includes(query));
+      if (matches && !byStudentId.has(String(r.studentId))) {
+        byStudentId.set(String(r.studentId), {
+          studentId: r.studentId,
+          name: r.studentName || `Student #${r.studentId}`,
+          subtitle: `${r.dept || 'Student'} • ${r.topic || 'Mentorship Request'}`,
+          navState: { student: r }
+        });
+      }
+    });
+
+    directoryStudents.forEach((s) => {
+      if (!s?.studentId || byStudentId.has(String(s.studentId))) return;
+      const subParts = [s.department, s.course, s.careerGoal].filter(Boolean);
+      byStudentId.set(String(s.studentId), {
+        studentId: s.studentId,
+        name: s.name || `Student #${s.studentId}`,
+        subtitle: subParts.join(' • ') || 'Student Profile',
+        navState: { student: s }
+      });
+    });
+
+    return Array.from(byStudentId.values());
+  }, [query, alumniRequests, directoryStudents]);
 
   // Search events — inline alumni event list (titles, categories, locations)
   const alumniEventList = [
@@ -185,19 +252,19 @@ export const AlumniLayout = ({ children, onSearch }) => {
                   <>
                     {matchedStudents.length > 0 && (
                       <div className={styles.searchGroup}>
-                        <div className={styles.searchGroupTitle}>Mentorship Students</div>
-                        {matchedStudents.map(r => (
+                        <div className={styles.searchGroupTitle}>Students</div>
+                        {matchedStudents.map(s => (
                           <div
-                            key={r.id}
+                            key={s.studentId}
                             className={styles.searchItem}
                             onClick={() => {
-                              navigate('/alumni/mentorship');
+                              navigate(`/alumni/student/${s.studentId}`, { state: s.navState });
                               setSearchQuery('');
                               setShowSearchDropdown(false);
                             }}
                           >
-                            <div className={styles.searchItemTitle}>{r.studentName}</div>
-                            <div className={styles.searchItemSub}>{r.dept} • {r.topic}</div>
+                            <div className={styles.searchItemTitle}>{s.name}</div>
+                            <div className={styles.searchItemSub}>{s.subtitle}</div>
                           </div>
                         ))}
                       </div>
@@ -223,6 +290,8 @@ export const AlumniLayout = ({ children, onSearch }) => {
                       </div>
                     )}
                   </>
+                ) : searchingStudents ? (
+                  <div className={styles.noResults}>Searching students...</div>
                 ) : (
                   <div className={styles.noResults}>No results found</div>
                 )}

@@ -170,6 +170,14 @@ export const AlumniMentorshipPage = () => {
     }
   };
 
+  const handleViewStudentProfile = (req) => {
+    if (!req?.studentId) {
+      message.warning('Student profile ID is unavailable for this mentorship request.');
+      return;
+    }
+    navigate(`/alumni/student/${req.studentId}`, { state: { student: req } });
+  };
+
   // All status comparisons use UPPERCASE (data is normalised in AppContext)
   const getFilteredRequests = () => {
     if (activeTab === 'PENDING') return requests.filter(r => r.status === 'PENDING');
@@ -330,7 +338,7 @@ export const AlumniMentorshipPage = () => {
                       type="default"
                       icon={<FiEye />}
                       style={{ fontWeight: 600, height: 38, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      onClick={() => navigate(`/alumni/student/${req.studentId || req.id}`, { state: { student: req } })}
+                      onClick={() => handleViewStudentProfile(req)}
                     >
                       View Profile
                     </Button>
@@ -368,7 +376,7 @@ export const AlumniMentorshipPage = () => {
                       type="default"
                       icon={<FiEye />}
                       style={{ fontWeight: 600, height: 38, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      onClick={() => navigate(`/alumni/student/${req.studentId || req.id}`, { state: { student: req } })}
+                      onClick={() => handleViewStudentProfile(req)}
                     >
                       View Profile
                     </Button>
@@ -398,7 +406,7 @@ export const AlumniMentorshipPage = () => {
                       type="default"
                       icon={<FiEye />}
                       style={{ fontWeight: 600, height: 38, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                      onClick={() => navigate(`/alumni/student/${req.studentId || req.id}`, { state: { student: req } })}
+                      onClick={() => handleViewStudentProfile(req)}
                     >
                       View Profile
                     </Button>

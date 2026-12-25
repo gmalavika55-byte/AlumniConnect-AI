@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.alumniconnect.auth.entity.LoginRequest;
+import com.alumniconnect.auth.entity.PageResponse;
 import com.alumniconnect.auth.entity.Student;
+import com.alumniconnect.auth.entity.StudentDirectoryDTO;
 import com.alumniconnect.auth.exception.ResourceNotFoundException;
 import com.alumniconnect.auth.service.StudentService;
 
@@ -239,6 +241,21 @@ public class StudentController {
     @GetMapping("/getall")
     public List<Student> getAllStudents() {
         return studentService.getAllStudents();
+    }
+
+    @GetMapping("/directory")
+    public ResponseEntity<PageResponse<StudentDirectoryDTO>> searchStudentDirectory(
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole) {
+        if (authenticatedUserRole != null && !authenticatedUserRole.trim().isEmpty()) {
+            String role = authenticatedUserRole.trim().toUpperCase();
+            if (!"ALUMNI".equals(role) && !"ADMIN".equals(role)) {
+                throw new SecurityException("Unauthorized: Access denied for student directory.");
+            }
+        }
+        return ResponseEntity.ok(studentService.searchStudentDirectory(search, page, size));
     }
 
     @PostMapping("/login")
