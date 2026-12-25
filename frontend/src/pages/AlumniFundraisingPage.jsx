@@ -26,7 +26,7 @@ export const AlumniFundraisingPage = () => {
   const [contributeForm] = Form.useForm();
 
   // Summary state from AppContext
-  const { alumniDonations: totalDonations, setAlumniDonations: setTotalDonations, refreshData } = useAppContext();
+  const { alumniDonations: totalDonations, setAlumniDonations: setTotalDonations } = useAppContext();
   const [supportedCount, setSupportedCount] = useState(0);
   const [campaigns, setCampaigns] = useState([]);
   const [history, setHistory] = useState([]);
@@ -125,7 +125,6 @@ export const AlumniFundraisingPage = () => {
 
   useEffect(() => {
     fetchFundraisingData();
-    if (refreshData) refreshData();
   }, [alumniId]);
 
   const handleOpenContribute = (campToDonate = null) => {

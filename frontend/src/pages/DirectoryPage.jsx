@@ -50,7 +50,7 @@ export const DirectoryPage = () => {
         try {
           await api.put(`/mentorship/cancel/${requestId}?studentId=${student.studentId}`);
           message.success('Mentorship request revoked successfully.');
-          refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error('Error revoking request:', err);
           const errorMsg = err.response?.data || 'Unable to revoke mentorship request. Please try again.';
@@ -193,7 +193,7 @@ export const DirectoryPage = () => {
       };
       await api.post('/mentorship/add', payload);
       setRequestSent(true);
-      refreshData();
+      await refreshData({ force: true });
       setTimeout(() => {
         setSelectedMentorModal(null);
       }, 1800);

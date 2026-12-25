@@ -47,7 +47,7 @@ export const RequestMentorshipModal = ({ visible, mentor, onClose, onRequestSucc
       message.success(`Mentorship request submitted successfully to ${mentor?.name || 'Mentor'}!`);
       form.resetFields();
       setFileList([]);
-      await refreshData();
+      await refreshData({ force: true });
       onClose();
     } catch (err) {
       console.error('Error submitting mentorship request:', err);

@@ -25,8 +25,10 @@ export const LoginPage = () => {
 
       if (response.success) {
         message.success(`Logged in successfully!`);
-        await refreshData();
         const role = response.role ? response.role.toLowerCase() : '';
+        if (role !== 'admin') {
+          await refreshData({ force: true });
+        }
         if (role === 'admin') {
           navigate('/admin/dashboard');
         } else if (role === 'alumni') {

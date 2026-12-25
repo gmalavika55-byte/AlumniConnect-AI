@@ -3,6 +3,7 @@ import { Form, Input, Select, Button, message } from 'antd';
 import { useNavigate, Link } from 'react-router-dom';
 import { FaGraduationCap } from 'react-icons/fa';
 import { authService } from '../services/authService';
+import { useAppContext } from '../context/AppContext';
 import styles from './RegisterPage.module.css';
 
 const { Option } = Select;
@@ -11,6 +12,7 @@ export const RegisterPage = () => {
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const { refreshData } = useAppContext();
 
   const onFinish = async (values) => {
     setLoading(true);
@@ -21,6 +23,7 @@ export const RegisterPage = () => {
         role: 'alumni'
       });
       if (result.success) {
+        await refreshData({ force: true });
         message.success('Alumni registration successful! Redirecting to dashboard...');
         navigate('/alumni/dashboard');
       }

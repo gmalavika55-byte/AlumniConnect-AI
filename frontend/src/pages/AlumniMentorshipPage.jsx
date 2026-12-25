@@ -91,7 +91,7 @@ export const AlumniMentorshipPage = () => {
         'Mentorship Request Accepted',
         `Your mentorship request to ${alumni.name || 'an alumni'} was accepted! You can now begin your sessions.`
       );
-      refreshData();
+      await refreshData({ force: true });
     } catch (err) {
       console.error('Error accepting request:', err);
       const errorMsg = err.response?.data || 'Failed to accept mentorship request.';
@@ -118,7 +118,7 @@ export const AlumniMentorshipPage = () => {
             'Mentorship Request Declined',
             `Your mentorship request to ${alumni.name || 'an alumni'} was not accepted at this time.`
           );
-          refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error('Error declining request:', err);
           const errorMsg = err.response?.data || 'Failed to decline mentorship request.';
@@ -137,7 +137,7 @@ export const AlumniMentorshipPage = () => {
     try {
       await api.put(`/mentorship/complete/${req.id}?alumniId=${alumni.alumniId}`);
       message.success(`Mentorship session with ${req.studentName} marked as Completed!`);
-      refreshData();
+      await refreshData({ force: true });
     } catch (err) {
       console.error('Error completing session:', err);
       const errorMsg = err.response?.data || 'Failed to mark mentorship request as completed.';

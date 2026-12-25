@@ -113,7 +113,7 @@ export const AlumniEventsPage = () => {
       await api.post('/event/add', payload);
       message.success('Event created successfully!');
       setIsCreateOpen(false);
-      refreshData();
+      await refreshData({ force: true });
     } catch (err) {
       console.error("Error creating event:", err);
       message.error("Failed to create event.");
@@ -143,7 +143,7 @@ export const AlumniEventsPage = () => {
       message.success('Event updated successfully!');
       setIsCreateOpen(false);
       setEditingEvent(null);
-      await refreshData();
+      await refreshData({ force: true });
     } catch (err) {
       console.error("Error updating event:", err);
       const errorMsg = err.response?.data || "Failed to update event.";
@@ -164,7 +164,7 @@ export const AlumniEventsPage = () => {
         try {
           await api.delete(`/event/delete/${eventItem.id}?requesterName=${encodeURIComponent(userName)}`);
           message.success("Event deleted successfully.");
-          await refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error("Error deleting event:", err);
           const errorMsg = err.response?.data || "Failed to delete event.";
@@ -190,7 +190,7 @@ export const AlumniEventsPage = () => {
       };
       await api.post('/event/register', payload);
       message.success('Successfully registered for the event!');
-      await refreshData();
+      await refreshData({ force: true });
     } catch (err) {
       console.error("Error registering for event:", err);
       const errorMsg = err.response?.data || "Failed to register for event.";
@@ -211,7 +211,7 @@ export const AlumniEventsPage = () => {
         try {
           await api.delete(`/event/registrations/cancel/${eventItem.id}/alumni/${user.alumniId}`);
           message.success("Registration cancelled successfully.");
-          await refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error("Error cancelling registration:", err);
           const errorMsg = err.response?.data || "Failed to cancel registration.";

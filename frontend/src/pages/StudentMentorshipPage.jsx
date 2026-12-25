@@ -310,7 +310,7 @@ export const StudentMentorshipPage = () => {
       };
       await api.post('/mentorship/add', payload);
       message.success(`Mentorship request submitted successfully to ${mentor.name || selectedMentor?.name || 'Alumni Mentor'}!`);
-      await refreshData();
+      await refreshData({ force: true });
       fetchPagedMentors(mentorPage, searchQuery);
     } catch (err) {
       console.error('Error creating mentorship request:', err);
@@ -341,7 +341,7 @@ export const StudentMentorshipPage = () => {
         try {
           await api.put(`/mentorship/cancel/${requestId}?studentId=${currentStudentId}`);
           message.success('Mentorship request cancelled successfully.');
-          await refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error('Error cancelling mentorship request:', err);
           const errData = err.response?.data;

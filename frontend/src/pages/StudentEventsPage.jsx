@@ -45,7 +45,7 @@ export const StudentEventsPage = () => {
       };
       await api.post('/event/register', payload);
       message.success('Registration successful!');
-      await refreshData();
+      await refreshData({ force: true });
     } catch (err) {
       console.error("Error registering for event:", err);
       const errorMsg = err.response?.data || "Failed to register for event.";
@@ -70,7 +70,7 @@ export const StudentEventsPage = () => {
           const updatedCancelled = [...new Set([...cancelledEventIds, eventItem.id])];
           setCancelledEventIds(updatedCancelled);
           localStorage.setItem('cancelled_event_ids', JSON.stringify(updatedCancelled));
-          await refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error("Error cancelling registration:", err);
           const errorMsg = err.response?.data || "Failed to cancel registration.";

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FiUser,
@@ -17,13 +17,8 @@ import styles from './AlumniDashboard.module.css';
 
 export const AlumniDashboard = () => {
   const navigate = useNavigate();
-  const { alumniRequests = [], alumniDonations = 0, events = [], refreshData, loading } = useAppContext();
+  const { alumniRequests = [], alumniDonations = 0, events = [], loading } = useAppContext();
   const user = authService.getCurrentUser();
-
-  // Re-sync data on dashboard mount
-  useEffect(() => {
-    refreshData();
-  }, [refreshData]);
 
   // Dynamically calculate states based on shared global context
   const activeCount = alumniRequests.filter(r => r?.status?.toUpperCase() === 'ACCEPTED').length;

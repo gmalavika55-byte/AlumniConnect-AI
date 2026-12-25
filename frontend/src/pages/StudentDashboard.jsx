@@ -80,7 +80,7 @@ export const StudentDashboard = () => {
         try {
           await api.put(`/mentorship/cancel/${requestId}?studentId=${student.studentId}`);
           message.success('Mentorship request revoked successfully.');
-          refreshData();
+          await refreshData({ force: true });
         } catch (err) {
           console.error('Error revoking request:', err);
           const errData = err.response?.data;

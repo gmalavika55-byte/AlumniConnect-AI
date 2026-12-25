@@ -1,5 +1,10 @@
 import api from './api';
 
+const notifyAuthChanged = (action) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('alumni-auth-changed', { detail: { action } }));
+  }
+};
 
 export const authService = {
   // login service
@@ -30,6 +35,8 @@ login: async ({ email, password, remember }) => {
     "alumni_auth_token",
     data.token
   );
+
+  notifyAuthChanged("login");
 
   if (remember) {
     localStorage.setItem("alumni_remember_email", email);
@@ -81,6 +88,7 @@ login: async ({ email, password, remember }) => {
     }
     localStorage.setItem("alumni_user_data", JSON.stringify(data.user));
     localStorage.setItem("alumni_auth_token", data.token);
+    notifyAuthChanged("register");
 
     return {
       success: true,
@@ -93,6 +101,7 @@ login: async ({ email, password, remember }) => {
   logout: () => {
     localStorage.removeItem('alumni_auth_token');
     localStorage.removeItem('alumni_user_data');
+    notifyAuthChanged('logout');
   },
 
   getCurrentUser: () => {
