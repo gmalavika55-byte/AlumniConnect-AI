@@ -3,6 +3,13 @@ package com.alumniconnect.fundraising.serviceimpl;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PreDestroy;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +38,44 @@ public class DonationServiceImpl implements DonationService {
 
     @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
+
+    private static final long PROFILE_CACHE_TTL_MS = 60_000L;
+    private static final long PROFILE_FETCH_TIMEOUT_MS = 5_000L;
+    private static final int MAX_PROFILE_CACHE_ENTRIES = 500;
+
+    private static final class CachedAlumniProfile {
+        final Object profile;
+        final long expiresAtMillis;
+
+        CachedAlumniProfile(Object profile, long expiresAtMillis) {
+            this.profile = profile;
+            this.expiresAtMillis = expiresAtMillis;
+        }
+
+        boolean isFresh(long nowMillis) {
+            return profile != null && nowMillis < expiresAtMillis;
+        }
+    }
+
+    private final ConcurrentHashMap<Integer, CachedAlumniProfile> alumniProfileCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, CompletableFuture<Object>> inFlightAlumniLookups = new ConcurrentHashMap<>();
+    private final ExecutorService profileLookupExecutor = new ThreadPoolExecutor(
+            2,
+            4,
+            60L,
+            TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(32),
+            runnable -> {
+                Thread t = new Thread(runnable, "fundraising-profile-lookup");
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.AbortPolicy());
+
+    @PreDestroy
+    public void shutdownProfileLookupExecutor() {
+        profileLookupExecutor.shutdownNow();
+    }
 
     private String authUrl(String path) {
         String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
@@ -132,21 +177,74 @@ public class DonationServiceImpl implements DonationService {
     @Override
     public List<Donation> getDonationsByAlumni(Integer alumniId) {
         List<Donation> list = donationRepository.findByAlumniId(alumniId);
-        if (list.isEmpty()) {
+        if (list.isEmpty() || alumniId == null) {
             return list;
         }
-        Object alumni = null;
-        if (alumniId != null) {
-            try {
-                alumni = restTemplate.getForObject(authUrl("/alumni/get/" + alumniId), Object.class);
-            } catch (Exception e) {
-                System.err.println("[DonationService] Failed fetching alumni " + alumniId + ": " + e.getMessage());
-            }
-        }
+        Object alumni = getCachedAlumniProfile(alumniId);
         for (Donation d : list) {
             d.setAlumni(alumni);
         }
         return list;
+    }
+
+    private Object getCachedAlumniProfile(Integer alumniId) {
+        long now = System.currentTimeMillis();
+        CachedAlumniProfile cached = alumniProfileCache.get(alumniId);
+        if (cached != null && cached.isFresh(now)) {
+            return cached.profile;
+        }
+
+        CompletableFuture<Object> created = new CompletableFuture<>();
+        CompletableFuture<Object> existing = inFlightAlumniLookups.putIfAbsent(alumniId, created);
+        CompletableFuture<Object> targetFuture = existing != null ? existing : created;
+
+        if (existing == null) {
+            try {
+                profileLookupExecutor.execute(() -> {
+                    if (created.isDone()) {
+                        inFlightAlumniLookups.remove(alumniId, created);
+                        return;
+                    }
+                    try {
+                        Object fetched = restTemplate.getForObject(authUrl("/alumni/get/" + alumniId), Object.class);
+                        if (fetched != null) {
+                            if (alumniProfileCache.size() >= MAX_PROFILE_CACHE_ENTRIES) {
+                                long cleanupNow = System.currentTimeMillis();
+                                alumniProfileCache.entrySet().removeIf(entry -> !entry.getValue().isFresh(cleanupNow));
+                                if (alumniProfileCache.size() >= MAX_PROFILE_CACHE_ENTRIES) {
+                                    alumniProfileCache.clear();
+                                }
+                            }
+                            alumniProfileCache.put(
+                                    alumniId,
+                                    new CachedAlumniProfile(fetched, System.currentTimeMillis() + PROFILE_CACHE_TTL_MS));
+                        }
+                        created.complete(fetched);
+                    } catch (Exception e) {
+                        System.err.println("[DonationService] Failed fetching alumni " + alumniId + ": " + e.getMessage());
+                        created.complete(null);
+                    } finally {
+                        inFlightAlumniLookups.remove(alumniId, created);
+                    }
+                });
+            } catch (Exception submitErr) {
+                inFlightAlumniLookups.remove(alumniId, created);
+                created.complete(null);
+            }
+        }
+
+        try {
+            return targetFuture.get(PROFILE_FETCH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            inFlightAlumniLookups.remove(alumniId, targetFuture);
+            targetFuture.complete(null);
+            return null;
+        } catch (Exception e) {
+            inFlightAlumniLookups.remove(alumniId, targetFuture);
+            targetFuture.complete(null);
+            return null;
+        }
     }
 
     @Override

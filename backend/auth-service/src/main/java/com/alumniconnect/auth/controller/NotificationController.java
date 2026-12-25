@@ -38,7 +38,13 @@ public class NotificationController {
     }
 
     @GetMapping("/notification/getall")
-    public List<Notification> getAllNotifications() {
+    public List<Notification> getAllNotifications(
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole,
+            @RequestHeader(value = "X-Internal-Service", required = false) String internalService) {
+        if (!"true".equalsIgnoreCase(internalService)
+                && !"ADMIN".equalsIgnoreCase(authenticatedUserRole != null ? authenticatedUserRole.trim() : "")) {
+            throw new SecurityException("Unauthorized: Admin access required.");
+        }
         return notificationService.getAllNotifications();
     }
 
@@ -46,14 +52,22 @@ public class NotificationController {
     @GetMapping("/notification/user/{userType}/{userId}")
     public List<Notification> getUserNotifications(
             @PathVariable String userType,
-            @PathVariable Long userId) {
+            @PathVariable Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole,
+            @RequestHeader(value = "X-Internal-Service", required = false) String internalService) {
+        authorizeUserNotificationAccess(userType, userId, authenticatedUserId, authenticatedUserRole, internalService);
         return notificationService.getUserNotifications(userType, userId);
     }
 
     @GetMapping("/notification/user/{userType}/{userId}/unread-count")
     public ResponseEntity<Map<String, Object>> getUserUnreadCount(
             @PathVariable String userType,
-            @PathVariable Long userId) {
+            @PathVariable Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole,
+            @RequestHeader(value = "X-Internal-Service", required = false) String internalService) {
+        authorizeUserNotificationAccess(userType, userId, authenticatedUserId, authenticatedUserRole, internalService);
         long count = notificationService.getUserUnreadCount(userType, userId);
         Map<String, Object> response = new HashMap<>();
         response.put("unreadCount", count);
@@ -68,11 +82,38 @@ public class NotificationController {
     @PutMapping("/notification/user/{userType}/{userId}/read-all")
     public ResponseEntity<Map<String, String>> markUserAllAsRead(
             @PathVariable String userType,
-            @PathVariable Long userId) {
+            @PathVariable Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) String authenticatedUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String authenticatedUserRole,
+            @RequestHeader(value = "X-Internal-Service", required = false) String internalService) {
+        authorizeUserNotificationAccess(userType, userId, authenticatedUserId, authenticatedUserRole, internalService);
         notificationService.markAllUserNotificationsAsRead(userType, userId);
         Map<String, String> response = new HashMap<>();
         response.put("message", "All notifications marked as read");
         return ResponseEntity.ok(response);
+    }
+
+    private void authorizeUserNotificationAccess(
+            String userType,
+            Long userId,
+            String authenticatedUserId,
+            String authenticatedUserRole,
+            String internalService) {
+        if ("true".equalsIgnoreCase(internalService)) {
+            return;
+        }
+        String authRole = authenticatedUserRole != null ? authenticatedUserRole.trim().toUpperCase() : "";
+        if ("ADMIN".equals(authRole)) {
+            return;
+        }
+        String requestedType = userType != null ? userType.trim().toUpperCase() : "";
+        String authId = authenticatedUserId != null ? authenticatedUserId.trim() : "";
+        if ((!"STUDENT".equals(authRole) && !"ALUMNI".equals(authRole))
+                || !authRole.equals(requestedType)
+                || userId == null
+                || !authId.equals(String.valueOf(userId))) {
+            throw new SecurityException("Unauthorized: Cannot access another user's notifications.");
+        }
     }
 
     // Admin Notification Endpoints

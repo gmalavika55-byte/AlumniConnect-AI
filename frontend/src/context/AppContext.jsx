@@ -503,8 +503,19 @@ export const AppProvider = ({ children }) => {
           }
         }
 
+        let notificationEndpoint = null;
+        if (userRole === 'admin') {
+          notificationEndpoint = '/admin/notifications';
+        } else if ((userRole === 'student' || userRole === 'alumni') && userId) {
+          notificationEndpoint = `/notification/user/${userRole.toUpperCase()}/${userId}`;
+        }
+
+        if (!notificationEndpoint) {
+          return { success: false };
+        }
+
         const notificationsRes = await runSingleEndpointWithColdStartRetry(
-          () => api.get('/notification/getall'),
+          () => api.get(notificationEndpoint),
           fetchSessionVersion
         );
         if (sessionVersionRef.current !== fetchSessionVersion) return { success: false };

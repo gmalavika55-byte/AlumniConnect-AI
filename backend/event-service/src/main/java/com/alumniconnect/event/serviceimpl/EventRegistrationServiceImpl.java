@@ -1,6 +1,13 @@
 package com.alumniconnect.event.serviceimpl;
 
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -27,6 +34,44 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
 
     @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
+
+    private static final long PROFILE_CACHE_TTL_MS = 60_000L;
+    private static final long PROFILE_FETCH_TIMEOUT_MS = 5_000L;
+    private static final int MAX_PROFILE_CACHE_ENTRIES = 500;
+
+    private static final class CachedProfile {
+        final Object profile;
+        final long expiresAtMillis;
+
+        CachedProfile(Object profile, long expiresAtMillis) {
+            this.profile = profile;
+            this.expiresAtMillis = expiresAtMillis;
+        }
+
+        boolean isFresh(long nowMillis) {
+            return profile != null && nowMillis < expiresAtMillis;
+        }
+    }
+
+    private final ConcurrentHashMap<String, CachedProfile> userProfileCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CompletableFuture<Object>> inFlightProfileLookups = new ConcurrentHashMap<>();
+    private final ExecutorService profileLookupExecutor = new ThreadPoolExecutor(
+            2,
+            4,
+            60L,
+            TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(32),
+            runnable -> {
+                Thread t = new Thread(runnable, "event-profile-lookup");
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.AbortPolicy());
+
+    @PreDestroy
+    public void shutdownProfileLookupExecutor() {
+        profileLookupExecutor.shutdownNow();
+    }
 
     private String authUrl(String path) {
         String base = authServiceUrl == null ? "" : authServiceUrl.trim().replaceAll("/+$", "");
@@ -212,33 +257,86 @@ public class EventRegistrationServiceImpl implements EventRegistrationService {
 
     @Override
     public List<EventRegistration> getRegistrationsForUser(String userType, Integer userId) {
-        List<EventRegistration> list;
-        if ("alumni".equalsIgnoreCase(userType)) {
-            list = registrationRepository.findByAlumniId(userId);
-        } else {
-            list = registrationRepository.findByStudentId(userId);
-        }
-        if (list.isEmpty()) {
+        boolean isAlumni = "alumni".equalsIgnoreCase(userType);
+        List<EventRegistration> list = isAlumni
+                ? registrationRepository.findByAlumniId(userId)
+                : registrationRepository.findByStudentId(userId);
+        if (list.isEmpty() || userId == null) {
             return list;
         }
-        if (userId != null) {
-            if ("alumni".equalsIgnoreCase(userType)) {
-                try {
-                    Object alumni = restTemplate.getForObject(authUrl("/alumni/get/" + userId), Object.class);
-                    list.forEach(r -> r.setAlumni(alumni));
-                } catch (Exception e) {
-                    System.err.println("[EventRegistrationService] Failed fetching alumni " + userId + ": " + e.getMessage());
-                }
+
+        String normalizedType = isAlumni ? "ALUMNI" : "STUDENT";
+        String path = isAlumni ? "/alumni/get/" + userId : "/student/get/" + userId;
+        Object profile = getCachedUserProfile(normalizedType, userId, path);
+        if (profile != null) {
+            if (isAlumni) {
+                list.forEach(r -> r.setAlumni(profile));
             } else {
-                try {
-                    Object student = restTemplate.getForObject(authUrl("/student/get/" + userId), Object.class);
-                    list.forEach(r -> r.setStudent(student));
-                } catch (Exception e) {
-                    System.err.println("[EventRegistrationService] Failed fetching student " + userId + ": " + e.getMessage());
-                }
+                list.forEach(r -> r.setStudent(profile));
             }
         }
         return list;
+    }
+
+    private Object getCachedUserProfile(String normalizedType, Integer userId, String path) {
+        String cacheKey = normalizedType + ":" + userId;
+        long now = System.currentTimeMillis();
+        CachedProfile cached = userProfileCache.get(cacheKey);
+        if (cached != null && cached.isFresh(now)) {
+            return cached.profile;
+        }
+
+        CompletableFuture<Object> created = new CompletableFuture<>();
+        CompletableFuture<Object> existing = inFlightProfileLookups.putIfAbsent(cacheKey, created);
+        CompletableFuture<Object> targetFuture = existing != null ? existing : created;
+
+        if (existing == null) {
+            try {
+                profileLookupExecutor.execute(() -> {
+                    if (created.isDone()) {
+                        inFlightProfileLookups.remove(cacheKey, created);
+                        return;
+                    }
+                    try {
+                        Object fetched = restTemplate.getForObject(authUrl(path), Object.class);
+                        if (fetched != null) {
+                            if (userProfileCache.size() >= MAX_PROFILE_CACHE_ENTRIES) {
+                                long cleanupNow = System.currentTimeMillis();
+                                userProfileCache.entrySet().removeIf(entry -> !entry.getValue().isFresh(cleanupNow));
+                                if (userProfileCache.size() >= MAX_PROFILE_CACHE_ENTRIES) {
+                                    userProfileCache.clear();
+                                }
+                            }
+                            userProfileCache.put(
+                                    cacheKey,
+                                    new CachedProfile(fetched, System.currentTimeMillis() + PROFILE_CACHE_TTL_MS));
+                        }
+                        created.complete(fetched);
+                    } catch (Exception e) {
+                        System.err.println("[EventRegistrationService] Failed fetching " + normalizedType.toLowerCase() + " " + userId + ": " + e.getMessage());
+                        created.complete(null);
+                    } finally {
+                        inFlightProfileLookups.remove(cacheKey, created);
+                    }
+                });
+            } catch (Exception submitErr) {
+                inFlightProfileLookups.remove(cacheKey, created);
+                created.complete(null);
+            }
+        }
+
+        try {
+            return targetFuture.get(PROFILE_FETCH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            inFlightProfileLookups.remove(cacheKey, targetFuture);
+            targetFuture.complete(null);
+            return null;
+        } catch (Exception e) {
+            inFlightProfileLookups.remove(cacheKey, targetFuture);
+            targetFuture.complete(null);
+            return null;
+        }
     }
 
     private void hydrateUserProfiles(EventRegistration registration) {

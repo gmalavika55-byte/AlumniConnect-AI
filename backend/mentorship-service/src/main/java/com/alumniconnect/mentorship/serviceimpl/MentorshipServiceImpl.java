@@ -2,11 +2,20 @@ package com.alumniconnect.mentorship.serviceimpl;
 
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.annotation.PreDestroy;
 
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -15,6 +24,7 @@ import java.security.PrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -41,6 +51,14 @@ public class MentorshipServiceImpl implements MentorshipService {
     @Autowired
     private RestTemplate restTemplate;
 
+    @Autowired(required = false)
+    @Qualifier("profileRestTemplate")
+    private RestTemplate profileRestTemplate;
+
+    private RestTemplate profileClient() {
+        return profileRestTemplate != null ? profileRestTemplate : restTemplate;
+    }
+
     @Value("${auth-service.url:http://localhost:8101}")
     private String authServiceUrl;
 
@@ -62,6 +80,47 @@ public class MentorshipServiceImpl implements MentorshipService {
 
     // Active statuses that block a new request from the same student to the same alumni
     private static final List<String> ACTIVE_STATUSES = List.of("PENDING", "ACCEPTED");
+    private static final long PROFILE_CACHE_TTL_MS = 60_000L;
+    private static final long PROFILE_FETCH_TIMEOUT_MS = 8_000L;
+
+    private static final class ProfileCacheSnapshot {
+        final Map<Integer, Object> data;
+        final long expiresAtMillis;
+
+        ProfileCacheSnapshot(Map<Integer, Object> data, long expiresAtMillis) {
+            this.data = data;
+            this.expiresAtMillis = expiresAtMillis;
+        }
+
+        boolean isFresh(long nowMillis) {
+            return data != null && nowMillis < expiresAtMillis;
+        }
+    }
+
+    private final AtomicReference<ProfileCacheSnapshot> studentBatchCache = new AtomicReference<>();
+    private final AtomicReference<ProfileCacheSnapshot> alumniBatchCache = new AtomicReference<>();
+    private final AtomicReference<CompletableFuture<Map<Integer, Object>>> inFlightStudentFetch = new AtomicReference<>();
+    private final AtomicReference<CompletableFuture<Map<Integer, Object>>> inFlightAlumniFetch = new AtomicReference<>();
+    private final Object studentCacheLock = new Object();
+    private final Object alumniCacheLock = new Object();
+
+    private final ExecutorService profileFetchExecutor = new ThreadPoolExecutor(
+            2,
+            4,
+            60L,
+            TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(16),
+            runnable -> {
+                Thread t = new Thread(runnable, "mentorship-profile-fetch");
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.AbortPolicy());
+
+    @PreDestroy
+    public void shutdownProfileExecutor() {
+        profileFetchExecutor.shutdownNow();
+    }
 
     private synchronized KeyPair getFallbackKeyPair() {
         if (fallbackKeyPair == null) {
@@ -236,61 +295,112 @@ public class MentorshipServiceImpl implements MentorshipService {
             return list;
         }
 
-        Map<Integer, Object> studentMap = new HashMap<>();
-        Map<Integer, Object> alumniMap = new HashMap<>();
+        CompletableFuture<Map<Integer, Object>> studentFuture = getOrRefreshBatchAsync(
+                studentBatchCache, inFlightStudentFetch, studentCacheLock, "/student/getall", "studentId", "student");
+        CompletableFuture<Map<Integer, Object>> alumniFuture = getOrRefreshBatchAsync(
+                alumniBatchCache, inFlightAlumniFetch, alumniCacheLock, "/alumni/getall", "alumniId", "alumni");
 
-        try {
-            Object[] students = restTemplate.getForObject(authUrl("/student/getall"), Object[].class);
-            if (students != null) {
-                for (Object obj : students) {
-                    if (obj instanceof Map<?, ?> m && m.get("studentId") instanceof Number num) {
-                        studentMap.put(num.intValue(), obj);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("[MentorshipService] Failed batch student fetch from auth-service: " + e.getMessage());
-        }
-
-        try {
-            Object[] alumni = restTemplate.getForObject(authUrl("/alumni/getall"), Object[].class);
-            if (alumni != null) {
-                for (Object obj : alumni) {
-                    if (obj instanceof Map<?, ?> m && m.get("alumniId") instanceof Number num) {
-                        alumniMap.put(num.intValue(), obj);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("[MentorshipService] Failed batch alumni fetch from auth-service: " + e.getMessage());
-        }
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PROFILE_FETCH_TIMEOUT_MS);
+        Map<Integer, Object> studentMap = awaitBoundedProfiles(studentFuture, inFlightStudentFetch, deadlineNanos, "student");
+        Map<Integer, Object> alumniMap = awaitBoundedProfiles(alumniFuture, inFlightAlumniFetch, deadlineNanos, "alumni");
 
         for (MentorshipRequest req : list) {
             if (req.getStudentId() != null) {
-                if (studentMap.containsKey(req.getStudentId())) {
-                    req.setStudent(studentMap.get(req.getStudentId()));
-                } else if (studentMap.isEmpty()) {
-                    try {
-                        req.setStudent(restTemplate.getForObject(authUrl("/student/get/" + req.getStudentId()), Object.class));
-                    } catch (Exception ignored) {
-                        req.setStudent(null);
-                    }
-                }
+                req.setStudent(studentMap.get(req.getStudentId()));
             }
             if (req.getAlumniId() != null) {
-                if (alumniMap.containsKey(req.getAlumniId())) {
-                    req.setAlumni(alumniMap.get(req.getAlumniId()));
-                } else if (alumniMap.isEmpty()) {
-                    try {
-                        req.setAlumni(restTemplate.getForObject(authUrl("/alumni/get/" + req.getAlumniId()), Object.class));
-                    } catch (Exception ignored) {
-                        req.setAlumni(null);
-                    }
-                }
+                req.setAlumni(alumniMap.get(req.getAlumniId()));
             }
         }
 
         return list;
+    }
+
+    private CompletableFuture<Map<Integer, Object>> getOrRefreshBatchAsync(
+            AtomicReference<ProfileCacheSnapshot> cacheRef,
+            AtomicReference<CompletableFuture<Map<Integer, Object>>> inFlightRef,
+            Object lock,
+            String path,
+            String idKey,
+            String label) {
+        long now = System.currentTimeMillis();
+        ProfileCacheSnapshot existing = cacheRef.get();
+        if (existing != null && existing.isFresh(now)) {
+            return CompletableFuture.completedFuture(existing.data);
+        }
+
+        synchronized (lock) {
+            now = System.currentTimeMillis();
+            existing = cacheRef.get();
+            if (existing != null && existing.isFresh(now)) {
+                return CompletableFuture.completedFuture(existing.data);
+            }
+
+            CompletableFuture<Map<Integer, Object>> inFlight = inFlightRef.get();
+            if (inFlight != null && !inFlight.isDone()) {
+                return inFlight;
+            }
+
+            CompletableFuture<Map<Integer, Object>> created = new CompletableFuture<>();
+            inFlightRef.set(created);
+            try {
+                profileFetchExecutor.execute(() -> {
+                    if (created.isDone()) {
+                        inFlightRef.compareAndSet(created, null);
+                        return;
+                    }
+                    try {
+                        Object[] items = profileClient().getForObject(authUrl(path), Object[].class);
+                        if (items == null) {
+                            created.complete(Collections.emptyMap());
+                            return;
+                        }
+                        Map<Integer, Object> mapped = new HashMap<>();
+                        for (Object obj : items) {
+                            if (obj instanceof Map<?, ?> m && m.get(idKey) instanceof Number num) {
+                                mapped.put(num.intValue(), obj);
+                            }
+                        }
+                        Map<Integer, Object> immutable = Collections.unmodifiableMap(mapped);
+                        cacheRef.set(new ProfileCacheSnapshot(immutable, System.currentTimeMillis() + PROFILE_CACHE_TTL_MS));
+                        created.complete(immutable);
+                    } catch (Exception e) {
+                        System.err.println("[MentorshipService] Failed batch " + label + " fetch from auth-service: " + e.getMessage());
+                        created.complete(Collections.emptyMap());
+                    } finally {
+                        inFlightRef.compareAndSet(created, null);
+                    }
+                });
+            } catch (Exception submitErr) {
+                inFlightRef.compareAndSet(created, null);
+                System.err.println("[MentorshipService] Failed scheduling batch " + label + " fetch: " + submitErr.getMessage());
+                created.complete(Collections.emptyMap());
+            }
+            return created;
+        }
+    }
+
+    private Map<Integer, Object> awaitBoundedProfiles(
+            CompletableFuture<Map<Integer, Object>> future,
+            AtomicReference<CompletableFuture<Map<Integer, Object>>> inFlightRef,
+            long deadlineNanos,
+            String label) {
+        try {
+            long remainingMs = Math.max(1L, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+            Map<Integer, Object> result = future.get(remainingMs, TimeUnit.MILLISECONDS);
+            return result != null ? result : Collections.emptyMap();
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            inFlightRef.compareAndSet(future, null);
+            future.complete(Collections.emptyMap());
+            System.err.println("[MentorshipService] Interrupted waiting for batch " + label + " profiles");
+            return Collections.emptyMap();
+        } catch (Exception e) {
+            inFlightRef.compareAndSet(future, null);
+            future.complete(Collections.emptyMap());
+            System.err.println("[MentorshipService] Timed out or failed waiting for batch " + label + " profiles: " + e.getMessage());
+            return Collections.emptyMap();
+        }
     }
 
     @Override
@@ -522,22 +632,33 @@ public class MentorshipServiceImpl implements MentorshipService {
     }
 
     private void hydrateUserProfiles(MentorshipRequest request) {
+        long now = System.currentTimeMillis();
         if (request.getStudentId() != null) {
-            try {
-                Object student = restTemplate.getForObject(
-                        authUrl("/student/get/" + request.getStudentId()), Object.class);
-                request.setStudent(student);
-            } catch (Exception e) {
-                request.setStudent(null);
+            ProfileCacheSnapshot sSnap = studentBatchCache.get();
+            if (sSnap != null && sSnap.isFresh(now) && sSnap.data.containsKey(request.getStudentId())) {
+                request.setStudent(sSnap.data.get(request.getStudentId()));
+            } else {
+                try {
+                    Object student = profileClient().getForObject(
+                            authUrl("/student/get/" + request.getStudentId()), Object.class);
+                    request.setStudent(student);
+                } catch (Exception e) {
+                    request.setStudent(null);
+                }
             }
         }
         if (request.getAlumniId() != null) {
-            try {
-                Object alumni = restTemplate.getForObject(
-                        authUrl("/alumni/get/" + request.getAlumniId()), Object.class);
-                request.setAlumni(alumni);
-            } catch (Exception e) {
-                request.setAlumni(null);
+            ProfileCacheSnapshot aSnap = alumniBatchCache.get();
+            if (aSnap != null && aSnap.isFresh(now) && aSnap.data.containsKey(request.getAlumniId())) {
+                request.setAlumni(aSnap.data.get(request.getAlumniId()));
+            } else {
+                try {
+                    Object alumni = profileClient().getForObject(
+                            authUrl("/alumni/get/" + request.getAlumniId()), Object.class);
+                    request.setAlumni(alumni);
+                } catch (Exception e) {
+                    request.setAlumni(null);
+                }
             }
         }
     }

@@ -21,8 +21,8 @@ public class EventApplication {
     @Bean
     public RestTemplate restTemplate() {
         org.springframework.http.client.SimpleClientHttpRequestFactory factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(10000);
-        factory.setReadTimeout(25000);
+        factory.setConnectTimeout(2000);
+        factory.setReadTimeout(3000);
         RestTemplate restTemplate = new RestTemplate(factory);
         restTemplate.setInterceptors(List.of((request, body, execution) -> {
             request.getHeaders().set("X-Gateway-Secret", gatewayInternalSecret);
