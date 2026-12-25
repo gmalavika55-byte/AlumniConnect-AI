@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Table, Tag, Input, Button, Space, Drawer, Spin, message } from 'antd';
 import { FiSearch, FiEye, FiCheck, FiX, FiUsers, FiUser } from 'react-icons/fi';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import api from '../services/api';
+import { getWithColdStartRetry, isRequestAborted } from '../utils/coldStartRetry';
 
 export const AdminMentorshipPage = () => {
   const [searchText, setSearchText] = useState('');
@@ -13,60 +13,89 @@ export const AdminMentorshipPage = () => {
   const [loading, setLoading] = useState(false);
   const [viewMentorship, setViewMentorship] = useState(null);
 
+  const isMountedRef = useRef(true);
+  const abortRef = useRef(null);
+  const studentsMapRef = useRef({});
+  const alumniMapRef = useRef({});
+
   const fetchMentorshipData = async () => {
+    if (!isMountedRef.current) return;
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
       const [mentorshipRes, studentRes, alumniRes] = await Promise.allSettled([
-        api.get('/mentorship/getall'),
-        api.get('/student/getall'),
-        api.get('/alumni/getall')
+        getWithColdStartRetry('/mentorship/getall', { signal: controller.signal, isMountedRef }),
+        getWithColdStartRetry('/student/getall', { signal: controller.signal, isMountedRef }),
+        getWithColdStartRetry('/alumni/getall', { signal: controller.signal, isMountedRef })
       ]);
 
-      const mentorshipData = mentorshipRes.status === 'fulfilled' ? (mentorshipRes.value.data || []) : [];
-      const studentData = studentRes.status === 'fulfilled' ? (studentRes.value.data || []) : [];
-      const alumniData = alumniRes.status === 'fulfilled' ? (alumniRes.value.data || []) : [];
+      if (!isMountedRef.current || controller.signal.aborted) return;
 
-      const sMap = {};
-      studentData.forEach(s => {
-        if (s && s.studentId) sMap[s.studentId] = s;
-      });
+      if (studentRes.status === 'fulfilled' && Array.isArray(studentRes.value?.data)) {
+        const sMap = {};
+        studentRes.value.data.forEach(s => {
+          if (s && s.studentId) sMap[s.studentId] = s;
+        });
+        studentsMapRef.current = sMap;
+        setStudentsMap(sMap);
+      }
 
-      const aMap = {};
-      alumniData.forEach(a => {
-        if (a && a.alumniId) aMap[a.alumniId] = a;
-      });
+      if (alumniRes.status === 'fulfilled' && Array.isArray(alumniRes.value?.data)) {
+        const aMap = {};
+        alumniRes.value.data.forEach(a => {
+          if (a && a.alumniId) aMap[a.alumniId] = a;
+        });
+        alumniMapRef.current = aMap;
+        setAlumniMap(aMap);
+      }
 
-      setStudentsMap(sMap);
-      setAlumniMap(aMap);
+      if (mentorshipRes.status === 'fulfilled' && Array.isArray(mentorshipRes.value?.data)) {
+        const sMap = studentsMapRef.current;
+        const aMap = alumniMapRef.current;
+        const mapped = mentorshipRes.value.data.map(m => {
+          const studentObj = m.student || sMap[m.studentId] || {};
+          const alumniObj = m.alumni || aMap[m.alumniId] || {};
 
-      const mapped = mentorshipData.map(m => {
-        const studentObj = m.student || sMap[m.studentId] || {};
-        const alumniObj = m.alumni || aMap[m.alumniId] || {};
-
-        return {
-          ...m,
-          id: m.requestId,
-          studentName: studentObj.name || (m.studentId ? `Student #${m.studentId}` : 'Student Profile Unavailable'),
-          mentorName: alumniObj.name || (m.alumniId ? `Alumni #${m.alumniId}` : 'Alumni Profile Unavailable'),
-          topic: m.remarks || 'Mentorship Guidance',
-          requestDateFormatted: m.requestDate || 'N/A',
-          meetingDateFormatted: m.meetingDate || 'N/A',
-          studentObj,
-          alumniObj
-        };
-      });
-
-      setMentorships(mapped);
+          return {
+            ...m,
+            id: m.requestId,
+            studentName: studentObj.name || (m.studentId ? `Student #${m.studentId}` : 'Student Profile Unavailable'),
+            mentorName: alumniObj.name || (m.alumniId ? `Alumni #${m.alumniId}` : 'Alumni Profile Unavailable'),
+            topic: m.remarks || 'Mentorship Guidance',
+            requestDateFormatted: m.requestDate || 'N/A',
+            meetingDateFormatted: m.meetingDate || 'N/A',
+            studentObj,
+            alumniObj
+          };
+        });
+        setMentorships(mapped);
+      } else if (mentorshipRes.status === 'rejected' && !isRequestAborted(mentorshipRes.reason, controller.signal)) {
+        console.error("Error fetching mentorship records:", mentorshipRes.reason);
+        message.error("Failed to load mentorship records from server.");
+      }
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error fetching mentorship records:", err);
       message.error("Failed to load mentorship records from server.");
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchMentorshipData();
+    return () => {
+      isMountedRef.current = false;
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, []);
 
   const query = searchText.trim().toLowerCase();

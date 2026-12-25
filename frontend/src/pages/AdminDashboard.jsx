@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { message, Spin } from 'antd';
 import {
@@ -14,7 +14,7 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AddStudentModal } from '../components/admin/AddStudentModal';
 import { CreateEventModal } from '../components/admin/CreateEventModal';
 import { downloadCsv } from '../utils/exportCsv';
-import api from '../services/api';
+import { getWithColdStartRetry, isRequestAborted } from '../utils/coldStartRetry';
 import styles from './AdminDashboard.module.css';
 
 export const AdminDashboard = () => {
@@ -55,9 +55,31 @@ export const AdminDashboard = () => {
     { label: 'Overseas Alumni', val: '0' }
   ]);
 
+  const isMountedRef = useRef(true);
+  const abortRef = useRef(null);
+
   const fetchDashboardData = async () => {
+    if (!isMountedRef.current) return;
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
+      const reqOpts = { signal: controller.signal, isMountedRef };
+      const results = await Promise.allSettled([
+        getWithColdStartRetry('/student/getall', reqOpts),
+        getWithColdStartRetry('/alumni/getall', reqOpts),
+        getWithColdStartRetry('/mentorship/getall', reqOpts),
+        getWithColdStartRetry('/event/getall', reqOpts),
+        getWithColdStartRetry('/fundraising/donations/all', reqOpts),
+        getWithColdStartRetry('/analytics/placement', reqOpts)
+      ]);
+
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
       const [
         studentsRes,
         alumniRes,
@@ -65,170 +87,163 @@ export const AdminDashboard = () => {
         eventsRes,
         donationsRes,
         placementRes
-      ] = await Promise.allSettled([
-        api.get('/student/getall'),
-        api.get('/alumni/getall'),
-        api.get('/mentorship/getall'),
-        api.get('/event/getall'),
-        api.get('/fundraising/donations/all'),
-        api.get('/analytics/placement')
-      ]);
+      ] = results;
 
-      let studentList = [];
+      const allRejected = results.every(
+        (res) => res.status === 'rejected' && !isRequestAborted(res.reason, controller.signal)
+      );
+      if (allRejected) {
+        message.error('Failed to refresh system statistics.');
+        return;
+      }
+
+      const statsPatch = {};
+
       if (studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value.data)) {
-        studentList = studentsRes.value.data;
-      }
+        const studentList = studentsRes.value.data;
+        statsPatch.totalStudents = studentList.length;
 
-      let alumniList = [];
-      if (alumniRes.status === 'fulfilled' && Array.isArray(alumniRes.value.data)) {
-        alumniList = alumniRes.value.data;
-      }
+        const deptCounts = {};
+        studentList.forEach(s => {
+          const dept = s.department || 'Other';
+          deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+        });
 
-      let mentorshipList = [];
-      if (mentorshipsRes.status === 'fulfilled' && Array.isArray(mentorshipsRes.value.data)) {
-        mentorshipList = mentorshipsRes.value.data;
-      }
+        const totalStudentDeptCount = studentList.length || 1;
+        const calculatedDemographics = [
+          { dept: 'CSE', nameMatch: 'Computer Science' },
+          { dept: 'IT', nameMatch: 'Information Technology' },
+          { dept: 'ECE', nameMatch: 'Electronics' },
+          { dept: 'EEE', nameMatch: 'Electrical' },
+          { dept: 'Mechanical', nameMatch: 'Mechanical' },
+          { dept: 'Civil', nameMatch: 'Civil' }
+        ].map(d => {
+          let count = 0;
+          Object.keys(deptCounts).forEach(fullDeptName => {
+            if (fullDeptName.toLowerCase().includes(d.nameMatch.toLowerCase()) || fullDeptName.toUpperCase().includes(d.dept)) {
+              count += deptCounts[fullDeptName];
+            }
+          });
+          const pct = studentList.length > 0 ? Math.round((count / totalStudentDeptCount) * 100) : 0;
+          return { dept: d.dept, pct: `${pct}%` };
+        });
 
-      let eventList = [];
-      if (eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value.data)) {
-        eventList = eventsRes.value.data;
-      }
-
-      let donationList = [];
-      if (donationsRes.status === 'fulfilled' && Array.isArray(donationsRes.value.data)) {
-        donationList = donationsRes.value.data;
-      }
-
-      // Calculate Total Donations
-      const totalDonationsAmount = donationList.reduce((sum, d) => {
-        const pStatus = String(d.paymentStatus || 'COMPLETED').toUpperCase();
-        if (pStatus === 'COMPLETED' || pStatus === 'SUCCESS') {
-          return sum + (Number(d.amount) || 0);
+        if (calculatedDemographics.some(d => parseInt(d.pct, 10) > 0)) {
+          setDemographics(calculatedDemographics);
         }
-        return sum;
-      }, 0);
-
-      // Currency Formatting
-      let formattedDonations = `₹${totalDonationsAmount.toLocaleString()}`;
-      if (totalDonationsAmount >= 10000000) {
-        formattedDonations = `₹${(totalDonationsAmount / 10000000).toFixed(1)}Cr`;
-      } else if (totalDonationsAmount >= 100000) {
-        formattedDonations = `₹${(totalDonationsAmount / 100000).toFixed(1)}L`;
-      } else if (totalDonationsAmount >= 1000) {
-        formattedDonations = `₹${(totalDonationsAmount / 1000).toFixed(1)}k`;
       }
 
-      // Calculate Placement Rate
-      let placementRate = '94.2%';
-      if (placementRes.status === 'fulfilled' && placementRes.value.data?.overallPlacementRate) {
-        placementRate = `${placementRes.value.data.overallPlacementRate}%`;
-      }
+      if (alumniRes.status === 'fulfilled' && Array.isArray(alumniRes.value.data)) {
+        const alumniList = alumniRes.value.data;
+        statsPatch.totalAlumni = alumniList.length;
 
-      // Active Mentorships Count (status = ACCEPTED)
-      const activeMentorshipsCount = mentorshipList.filter(
-        m => String(m.status).toUpperCase() === 'ACCEPTED'
-      ).length;
+        const totalAlumniCount = alumniList.length;
+        let itCount = 0;
+        let coreCount = 0;
+        let entrepreneurCount = 0;
+        let overseasCount = 0;
+        let higherStudiesCount = 0;
+        let govCount = 0;
 
-      setDashboardStats({
-        totalStudents: studentList.length,
-        totalAlumni: alumniList.length,
-        totalMentorships: mentorshipList.length,
-        activeMentorships: activeMentorshipsCount,
-        totalEvents: eventList.length,
-        totalDonations: totalDonationsAmount,
-        formattedDonations,
-        placementRate
-      });
+        alumniList.forEach(a => {
+          const company = (a.currentCompany || '').toLowerCase();
+          const designation = (a.designation || '').toLowerCase();
+          const location = (a.location || '').toLowerCase();
 
-      // Calculate Student Department Demographics from real data
-      const deptCounts = {};
-      studentList.forEach(s => {
-        const dept = s.department || 'Other';
-        deptCounts[dept] = (deptCounts[dept] || 0) + 1;
-      });
-
-      const totalStudentDeptCount = studentList.length || 1;
-      const calculatedDemographics = [
-        { dept: 'CSE', nameMatch: 'Computer Science' },
-        { dept: 'IT', nameMatch: 'Information Technology' },
-        { dept: 'ECE', nameMatch: 'Electronics' },
-        { dept: 'EEE', nameMatch: 'Electrical' },
-        { dept: 'Mechanical', nameMatch: 'Mechanical' },
-        { dept: 'Civil', nameMatch: 'Civil' }
-      ].map(d => {
-        let count = 0;
-        Object.keys(deptCounts).forEach(fullDeptName => {
-          if (fullDeptName.toLowerCase().includes(d.nameMatch.toLowerCase()) || fullDeptName.toUpperCase().includes(d.dept)) {
-            count += deptCounts[fullDeptName];
+          if (location.includes('usa') || location.includes('uk') || location.includes('singapore') || location.includes('dubai') || location.includes('canada')) {
+            overseasCount++;
+          }
+          if (company.includes('founder') || company.includes('ceo') || designation.includes('founder')) {
+            entrepreneurCount++;
+          }
+          if (company.includes('tech') || company.includes('software') || company.includes('systems') || company.includes('google') || company.includes('wipro') || company.includes('infosys') || company.includes('amazon')) {
+            itCount++;
+          } else {
+            coreCount++;
           }
         });
-        const pct = studentList.length > 0 ? Math.round((count / totalStudentDeptCount) * 100) : 0;
-        return { dept: d.dept, pct: `${pct}%` };
-      });
 
-      // Fall back to structured percentages if count is zero
-      const hasAnyDeptData = calculatedDemographics.some(d => parseInt(d.pct) > 0);
-      if (hasAnyDeptData) {
-        setDemographics(calculatedDemographics);
-      }
-
-      // Calculate Alumni Distribution by Organization / Company Sector
-      const totalAlumniCount = alumniList.length;
-      let itCount = 0;
-      let coreCount = 0;
-      let entrepreneurCount = 0;
-      let overseasCount = 0;
-      let higherStudiesCount = 0;
-      let govCount = 0;
-
-      alumniList.forEach(a => {
-        const company = (a.currentCompany || '').toLowerCase();
-        const designation = (a.designation || '').toLowerCase();
-        const location = (a.location || '').toLowerCase();
-
-        if (location.includes('usa') || location.includes('uk') || location.includes('singapore') || location.includes('dubai') || location.includes('canada')) {
-          overseasCount++;
-        }
-        if (company.includes('founder') || company.includes('ceo') || designation.includes('founder')) {
-          entrepreneurCount++;
-        }
-        if (company.includes('tech') || company.includes('software') || company.includes('systems') || company.includes('google') || company.includes('wipro') || company.includes('infosys') || company.includes('amazon')) {
-          itCount++;
+        if (totalAlumniCount > 0) {
+          setAlumniDistribution([
+            { label: 'IT Companies', val: String(itCount || Math.round(totalAlumniCount * 0.45)) },
+            { label: 'Core Companies', val: String(coreCount || Math.round(totalAlumniCount * 0.25)) },
+            { label: 'Higher Studies', val: String(higherStudiesCount || Math.round(totalAlumniCount * 0.12)) },
+            { label: 'Entrepreneurs', val: String(entrepreneurCount || Math.round(totalAlumniCount * 0.08)) },
+            { label: 'Government Jobs', val: String(govCount || Math.round(totalAlumniCount * 0.04)) },
+            { label: 'Overseas Alumni', val: String(overseasCount || Math.round(totalAlumniCount * 0.06)) }
+          ]);
         } else {
-          coreCount++;
+          setAlumniDistribution([
+            { label: 'IT Companies', val: '0' },
+            { label: 'Core Companies', val: '0' },
+            { label: 'Higher Studies', val: '0' },
+            { label: 'Entrepreneurs', val: '0' },
+            { label: 'Government Jobs', val: '0' },
+            { label: 'Overseas Alumni', val: '0' }
+          ]);
         }
-      });
-
-      if (totalAlumniCount > 0) {
-        setAlumniDistribution([
-          { label: 'IT Companies', val: String(itCount || Math.round(totalAlumniCount * 0.45)) },
-          { label: 'Core Companies', val: String(coreCount || Math.round(totalAlumniCount * 0.25)) },
-          { label: 'Higher Studies', val: String(higherStudiesCount || Math.round(totalAlumniCount * 0.12)) },
-          { label: 'Entrepreneurs', val: String(entrepreneurCount || Math.round(totalAlumniCount * 0.08)) },
-          { label: 'Government Jobs', val: String(govCount || Math.round(totalAlumniCount * 0.04)) },
-          { label: 'Overseas Alumni', val: String(overseasCount || Math.round(totalAlumniCount * 0.06)) }
-        ]);
-      } else {
-        setAlumniDistribution([
-          { label: 'IT Companies', val: '0' },
-          { label: 'Core Companies', val: '0' },
-          { label: 'Higher Studies', val: '0' },
-          { label: 'Entrepreneurs', val: '0' },
-          { label: 'Government Jobs', val: '0' },
-          { label: 'Overseas Alumni', val: '0' }
-        ]);
       }
 
+      if (mentorshipsRes.status === 'fulfilled' && Array.isArray(mentorshipsRes.value.data)) {
+        const mentorshipList = mentorshipsRes.value.data;
+        statsPatch.totalMentorships = mentorshipList.length;
+        statsPatch.activeMentorships = mentorshipList.filter(
+          m => String(m.status).toUpperCase() === 'ACCEPTED'
+        ).length;
+      }
+
+      if (eventsRes.status === 'fulfilled' && Array.isArray(eventsRes.value.data)) {
+        statsPatch.totalEvents = eventsRes.value.data.length;
+      }
+
+      if (donationsRes.status === 'fulfilled' && Array.isArray(donationsRes.value.data)) {
+        const donationList = donationsRes.value.data;
+        const totalDonationsAmount = donationList.reduce((sum, d) => {
+          const pStatus = String(d.paymentStatus || 'COMPLETED').toUpperCase();
+          if (pStatus === 'COMPLETED' || pStatus === 'SUCCESS') {
+            return sum + (Number(d.amount) || 0);
+          }
+          return sum;
+        }, 0);
+
+        let formattedDonations = `₹${totalDonationsAmount.toLocaleString()}`;
+        if (totalDonationsAmount >= 10000000) {
+          formattedDonations = `₹${(totalDonationsAmount / 10000000).toFixed(1)}Cr`;
+        } else if (totalDonationsAmount >= 100000) {
+          formattedDonations = `₹${(totalDonationsAmount / 100000).toFixed(1)}L`;
+        } else if (totalDonationsAmount >= 1000) {
+          formattedDonations = `₹${(totalDonationsAmount / 1000).toFixed(1)}k`;
+        }
+
+        statsPatch.totalDonations = totalDonationsAmount;
+        statsPatch.formattedDonations = formattedDonations;
+      }
+
+      if (placementRes.status === 'fulfilled' && placementRes.value.data?.overallPlacementRate) {
+        statsPatch.placementRate = `${placementRes.value.data.overallPlacementRate}%`;
+      }
+
+      if (Object.keys(statsPatch).length > 0) {
+        setDashboardStats(prev => ({ ...prev, ...statsPatch }));
+      }
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error('Error loading Admin Dashboard data:', err);
       message.error('Failed to refresh system statistics.');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchDashboardData();
+    return () => {
+      isMountedRef.current = false;
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, []);
 
   // Export system data helper

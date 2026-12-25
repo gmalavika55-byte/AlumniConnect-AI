@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Table, Tag, Input, Select, Button, Modal, Form, message, Space, Drawer, Spin } from 'antd';
 import { FiPlus, FiSearch, FiEdit2, FiTrash2, FiEye, FiDownload } from 'react-icons/fi';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AddStudentModal } from '../components/admin/AddStudentModal';
 import api from '../services/api';
+import { getWithColdStartRetry, isRequestAborted } from '../utils/coldStartRetry';
 
 export const AdminStudentsPage = () => {
   const [searchText, setSearchText] = useState('');
@@ -17,11 +18,27 @@ export const AdminStudentsPage = () => {
   const [loading, setLoading] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const listAbortRef = useRef(null);
+  const drawerAbortRef = useRef(null);
+
   const fetchStudents = async () => {
+    if (!isMountedRef.current) return;
+    if (listAbortRef.current) {
+      listAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    listAbortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await api.get('/student/getall');
-      const data = res.data || [];
+      const res = await getWithColdStartRetry('/student/getall', {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      const data = Array.isArray(res.data) ? res.data : [];
       const mapped = data.map(s => ({
         id: s.studentId,
         registerNumber: s.registerNo || 'Not provided',
@@ -36,15 +53,24 @@ export const AdminStudentsPage = () => {
       }));
       setStudents(mapped);
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error loading students", err);
       message.error("Failed to load students list from server.");
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && listAbortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchStudents();
+    return () => {
+      isMountedRef.current = false;
+      if (listAbortRef.current) listAbortRef.current.abort();
+      if (drawerAbortRef.current) drawerAbortRef.current.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -61,9 +87,21 @@ export const AdminStudentsPage = () => {
   }, [editStudent, editForm]);
 
   const handleOpenViewDrawer = async (record) => {
+    if (!isMountedRef.current) return;
+    if (drawerAbortRef.current) {
+      drawerAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    drawerAbortRef.current = controller;
+
     setFetchingProfile(true);
     try {
-      const res = await api.get(`/student/get/${record.id}`);
+      const res = await getWithColdStartRetry(`/student/get/${record.id}`, {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
       const s = res.data || record.rawStudent || {};
       setViewStudent({
         id: s.studentId,
@@ -82,11 +120,13 @@ export const AdminStudentsPage = () => {
         linkedin: s.linkedin || 'Not provided'
       });
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error fetching student profile:", err);
       message.error("Failed to load latest student profile details.");
-      setViewStudent(null);
     } finally {
-      setFetchingProfile(false);
+      if (isMountedRef.current && drawerAbortRef.current === controller) {
+        setFetchingProfile(false);
+      }
     }
   };
 

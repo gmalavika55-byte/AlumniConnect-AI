@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Form, Input, Switch, Button, message, Table, Spin, Tooltip } from 'antd';
 import { FiUser, FiLock, FiShield, FiSave, FiRefreshCw } from 'react-icons/fi';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { authService } from '../services/authService';
 import api from '../services/api';
+import { getWithColdStartRetry, isRequestAborted } from '../utils/coldStartRetry';
 
 const FEATURE_LABELS = {
   'VIEW_STUDENT_PROFILES': 'View Student Profiles',
@@ -38,8 +39,19 @@ export const AdminSettingsPage = () => {
   const [loadingPermissions, setLoadingPermissions] = useState(true);
   const [savingPermissions, setSavingPermissions] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const profileAbortRef = useRef(null);
+  const permissionsAbortRef = useRef(null);
+
   // 1. Fetch Currently Logged In Admin Profile & Permissions on Mount
   const loadAdminProfile = async () => {
+    if (!isMountedRef.current) return;
+    if (profileAbortRef.current) {
+      profileAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    profileAbortRef.current = controller;
+
     setLoadingProfile(true);
     try {
       const currentUser = authService.getCurrentUser();
@@ -48,15 +60,24 @@ export const AdminSettingsPage = () => {
       let adminData = null;
       if (targetAdminId) {
         try {
-          const res = await api.get(`/admin/get/${targetAdminId}`);
+          const res = await getWithColdStartRetry(`/admin/get/${targetAdminId}`, {
+            signal: controller.signal,
+            isMountedRef
+          });
+          if (!isMountedRef.current || controller.signal.aborted) return;
           adminData = res.data;
         } catch (e) {
+          if (!isMountedRef.current || isRequestAborted(e, controller.signal)) return;
           console.warn("Direct admin fetch failed, falling back to getall:", e);
         }
       }
 
       if (!adminData) {
-        const allRes = await api.get('/admin/getall');
+        const allRes = await getWithColdStartRetry('/admin/getall', {
+          signal: controller.signal,
+          isMountedRef
+        });
+        if (!isMountedRef.current || controller.signal.aborted) return;
         const list = Array.isArray(allRes.data) ? allRes.data : (allRes.data ? [allRes.data] : []);
         adminData = list.find(a => String(a.email).toLowerCase() === String(currentUser?.email).toLowerCase()) || list[0];
       }
@@ -78,18 +99,33 @@ export const AdminSettingsPage = () => {
         role: adminData.role || 'ADMIN'
       });
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error('Error fetching admin profile:', err);
       message.error('Unable to load administrator profile from server.');
     } finally {
-      setLoadingProfile(false);
+      if (isMountedRef.current && profileAbortRef.current === controller) {
+        setLoadingProfile(false);
+      }
     }
   };
 
   const loadRolePermissions = async () => {
+    if (!isMountedRef.current) return;
+    if (permissionsAbortRef.current) {
+      permissionsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    permissionsAbortRef.current = controller;
+
     setLoadingPermissions(true);
     try {
-      const res = await api.get('/admin/permissions');
-      const rawList = res.data || [];
+      const res = await getWithColdStartRetry('/admin/permissions', {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      const rawList = Array.isArray(res.data) ? res.data : [];
 
       // Transform raw list into structured matrix rows by feature
       const matrixMap = {};
@@ -113,15 +149,24 @@ export const AdminSettingsPage = () => {
       setPermissionsMatrix(matrixRows);
       setInitialPermissions(JSON.parse(JSON.stringify(matrixRows)));
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error('Error loading role permissions:', err);
       message.error('Unable to load role permissions from server.');
     } finally {
-      setLoadingPermissions(false);
+      if (isMountedRef.current && permissionsAbortRef.current === controller) {
+        setLoadingPermissions(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     Promise.allSettled([loadAdminProfile(), loadRolePermissions()]);
+    return () => {
+      isMountedRef.current = false;
+      if (profileAbortRef.current) profileAbortRef.current.abort();
+      if (permissionsAbortRef.current) permissionsAbortRef.current.abort();
+    };
   }, []);
 
   // 2. Profile Update Handler

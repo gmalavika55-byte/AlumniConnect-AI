@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Table, Tag, Input, Select, Button, Modal, Form, message, Space, Drawer, Spin } from 'antd';
 import { FiPlus, FiSearch, FiEdit2, FiTrash2, FiEye, FiCheck, FiX, FiFileText, FiDownload } from 'react-icons/fi';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import api from '../services/api';
+import { getWithColdStartRetry, isRequestAborted } from '../utils/coldStartRetry';
 
 export const AdminAlumniPage = () => {
   const location = useLocation();
@@ -23,11 +24,27 @@ export const AdminAlumniPage = () => {
   const [loading, setLoading] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const listAbortRef = useRef(null);
+  const drawerAbortRef = useRef(null);
+
   const fetchAlumni = async () => {
+    if (!isMountedRef.current) return;
+    if (listAbortRef.current) {
+      listAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    listAbortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await api.get('/alumni/getall');
-      const data = res.data || [];
+      const res = await getWithColdStartRetry('/alumni/getall', {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      const data = Array.isArray(res.data) ? res.data : [];
       const mapped = data.map(a => ({
         id: a.alumniId,
         registerNumber: a.registerNo || 'Not provided',
@@ -44,15 +61,24 @@ export const AdminAlumniPage = () => {
       }));
       setAlumniList(mapped);
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error loading alumni directory:", err);
       message.error("Failed to load alumni directory from server.");
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && listAbortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchAlumni();
+    return () => {
+      isMountedRef.current = false;
+      if (listAbortRef.current) listAbortRef.current.abort();
+      if (drawerAbortRef.current) drawerAbortRef.current.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -72,9 +98,21 @@ export const AdminAlumniPage = () => {
   }, [editAlumni, editForm]);
 
   const handleOpenViewDrawer = async (record) => {
+    if (!isMountedRef.current) return;
+    if (drawerAbortRef.current) {
+      drawerAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    drawerAbortRef.current = controller;
+
     setFetchingProfile(true);
     try {
-      const res = await api.get(`/alumni/get/${record.id}`);
+      const res = await getWithColdStartRetry(`/alumni/get/${record.id}`, {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
       const a = res.data || record.rawAlumni || {};
       setViewAlumni({
         id: a.alumniId,
@@ -95,11 +133,13 @@ export const AdminAlumniPage = () => {
         rawAlumni: a
       });
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error fetching alumni profile:", err);
       message.error("Failed to load latest alumni profile details.");
-      setViewAlumni(null);
     } finally {
-      setFetchingProfile(false);
+      if (isMountedRef.current && drawerAbortRef.current === controller) {
+        setFetchingProfile(false);
+      }
     }
   };
 

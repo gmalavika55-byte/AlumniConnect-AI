@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Card, Tag, Button, Modal, Table, Spin, message, Space, Input, Select } from 'antd';
 import { FiPlus, FiCalendar, FiClock, FiMapPin, FiUsers, FiEdit2, FiTrash2, FiEye, FiSearch, FiFilter } from 'react-icons/fi';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { CreateEventModal } from '../components/admin/CreateEventModal';
 import api from '../services/api';
+import { getWithColdStartRetry, isRequestAborted } from '../utils/coldStartRetry';
 
 export const AdminEventsPage = () => {
   const location = useLocation();
@@ -29,6 +30,10 @@ export const AdminEventsPage = () => {
   const [events, setEvents] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const eventsAbortRef = useRef(null);
+  const participantsAbortRef = useRef(null);
+
   // Helper to determine status dynamically from eventDate
   const calculateEventStatus = (eventDateStr, backendStatus) => {
     if (!eventDateStr) return backendStatus || 'Upcoming';
@@ -48,10 +53,22 @@ export const AdminEventsPage = () => {
   };
 
   const fetchEvents = async () => {
+    if (!isMountedRef.current) return;
+    if (eventsAbortRef.current) {
+      eventsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    eventsAbortRef.current = controller;
+
     setLoadingEvents(true);
     try {
-      const res = await api.get('/event/getall');
-      const data = res.data || [];
+      const res = await getWithColdStartRetry('/event/getall', {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      const data = Array.isArray(res.data) ? res.data : [];
       const mapped = data.map(e => {
         const dateObj = e.eventDate ? new Date(e.eventDate) : new Date();
         const year = dateObj.getFullYear();
@@ -86,22 +103,43 @@ export const AdminEventsPage = () => {
       });
       setEvents(mapped);
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error loading events", err);
       message.error("Failed to load events from server.");
     } finally {
-      setLoadingEvents(false);
+      if (isMountedRef.current && eventsAbortRef.current === controller) {
+        setLoadingEvents(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchEvents();
+    return () => {
+      isMountedRef.current = false;
+      if (eventsAbortRef.current) eventsAbortRef.current.abort();
+      if (participantsAbortRef.current) participantsAbortRef.current.abort();
+    };
   }, []);
 
   const loadParticipants = async (eventId) => {
+    if (!isMountedRef.current) return;
+    if (participantsAbortRef.current) {
+      participantsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    participantsAbortRef.current = controller;
+
     setLoadingParticipants(true);
     try {
-      const res = await api.get(`/event/registrations/event/${eventId}`);
-      const data = res.data || [];
+      const res = await getWithColdStartRetry(`/event/registrations/event/${eventId}`, {
+        signal: controller.signal,
+        isMountedRef
+      });
+      if (!isMountedRef.current || controller.signal.aborted) return;
+
+      const data = Array.isArray(res.data) ? res.data : [];
       const mapped = data.map(r => ({
         id: r.registrationId,
         name: r.student?.name || r.alumni?.name || 'Registered Participant',
@@ -112,10 +150,13 @@ export const AdminEventsPage = () => {
       }));
       setParticipantsList(mapped);
     } catch (err) {
+      if (!isMountedRef.current || isRequestAborted(err, controller.signal)) return;
       console.error("Error fetching participants:", err);
       message.error("Failed to load participant registrations.");
     } finally {
-      setLoadingParticipants(false);
+      if (isMountedRef.current && participantsAbortRef.current === controller) {
+        setLoadingParticipants(false);
+      }
     }
   };
 
