@@ -4,6 +4,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 24px;
 }
 
@@ -22,7 +24,8 @@
 
 .eventsTabRow {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 24px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 12px;
@@ -83,8 +86,8 @@
   width: 48px;
   height: 48px;
   border-radius: 10px;
-  background-color: #e0edff;
-  color: #1b62d4;
+  background-color: var(--ac-brand-bg);
+  color: var(--ac-brand);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -95,12 +98,14 @@
   font-size: 18px;
   font-weight: 800;
   line-height: 1;
+  color: var(--ac-brand);
 }
 
 .dateMonth {
   font-size: 9.5px;
   font-weight: 800;
   text-transform: uppercase;
+  color: var(--ac-brand);
 }
 
 .categoryTag {
@@ -185,6 +190,20 @@
 @media (max-width: 700px) {
   .eventsGrid {
     grid-template-columns: 1fr;
+  }
+  .pageTitle {
+    font-size: 22px;
+  }
+  .eventCard {
+    min-width: 0;
+    padding: 18px 16px;
+  }
+  .cardFooter {
+    flex-wrap: wrap;
+  }
+  .tabBtn {
+    padding: 8px 12px;
+    font-size: 13px;
   }
 }
 

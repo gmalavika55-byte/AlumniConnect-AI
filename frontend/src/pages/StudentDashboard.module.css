@@ -418,7 +418,7 @@
 }
 
 .headerActionLink {
-  color: #1b62d4;
+  color: var(--ac-brand);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -778,6 +778,63 @@
   }
 }
 
+.dashboardGrid > div {
+  min-width: 0;
+}
+
+.panelHeader {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mentorItem {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.mentorItemLeft {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.mentorItemLeft > div:last-child {
+  min-width: 0;
+}
+
+.mentorNameRow {
+  flex-wrap: wrap;
+}
+
+.mentorMetaRow {
+  flex-wrap: wrap;
+}
+
+.eventItem {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.eventLeft {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.eventLeft > div:last-child {
+  min-width: 0;
+}
+
+.eventTitleRow {
+  flex-wrap: wrap;
+}
+
+.eventMeta {
+  flex-wrap: wrap;
+}
+
+.welcomeActions {
+  flex-wrap: wrap;
+}
+
 @media (max-width: 992px) {
   .sidebar {
     width: 80px;
@@ -807,6 +864,21 @@
   .welcomeBar {
     flex-direction: column;
     gap: 16px;
+  }
+  .welcomeTitle {
+    font-size: 22px;
+  }
+  .welcomeActions {
+    width: 100%;
+  }
+  .updateProfileBtn,
+  .findMentorBtn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .statCard,
+  .panelCard {
+    padding: 18px 16px;
   }
   .headerSearchContainer {
     width: 180px;

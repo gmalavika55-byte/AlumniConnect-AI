@@ -150,7 +150,7 @@ export const AlumniDashboard = () => {
       </div>
 
       {/* Mentorship & Fundraising Statistics Cards Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 20, marginBottom: 24 }}>
         {/* Mentorship Mentees Stats */}
         <div
           style={{

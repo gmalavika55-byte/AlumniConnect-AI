@@ -51,7 +51,7 @@ export const EditProfileModal = ({ visible, onClose, profileData, onSave }) => {
       ]}
     >
       <Form form={form} layout="vertical">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
           <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
@@ -60,7 +60,7 @@ export const EditProfileModal = ({ visible, onClose, profileData, onSave }) => {
           </Form.Item>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
           <Form.Item name="email" label="Email Address" rules={[{ required: true, type: 'email' }]}>
             <Input />
           </Form.Item>
@@ -69,7 +69,7 @@ export const EditProfileModal = ({ visible, onClose, profileData, onSave }) => {
           </Form.Item>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 16 }}>
           <Form.Item name="department" label="Department">
             <Select options={[
               { value: 'Computer Science & Engineering', label: 'CSE' },
@@ -86,7 +86,7 @@ export const EditProfileModal = ({ visible, onClose, profileData, onSave }) => {
           </Form.Item>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
           <Form.Item name="resumeName" label="Resume Document Name">
             <Input placeholder="e.g. My_Resume" />
           </Form.Item>
@@ -99,8 +99,8 @@ export const EditProfileModal = ({ visible, onClose, profileData, onSave }) => {
           <Input.TextArea rows={3} placeholder="Brief summary of your academic background and career ambitions..." />
         </Form.Item>
 
-        <h4 style={{ margin: '16px 0 8px 0', color: '#0f1e36' }}>Professional Links</h4>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+        <h4 style={{ margin: '16px 0 8px 0', color: 'var(--ac-text-primary, #0f1e36)' }}>Professional Links</h4>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
           <Form.Item name="linkedin" label="LinkedIn URL">
             <Input placeholder="https://linkedin.com/in/..." />
           </Form.Item>

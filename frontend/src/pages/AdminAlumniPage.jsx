@@ -322,7 +322,7 @@ export const AdminAlumniPage = () => {
         alignItems: 'center',
         flexWrap: 'wrap'
       }}>
-        <div style={{ flex: 1, minWidth: 240 }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <Input
             prefix={<FiSearch style={{ color: 'var(--ac-text-secondary)', marginRight: 6 }} />}
             placeholder="Search by alumni name, email, company, or designation..."
@@ -332,12 +332,12 @@ export const AdminAlumniPage = () => {
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: '100%' }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ac-text-secondary)' }}>Status:</span>
           <Select
             value={statusFilter}
             onChange={setStatusFilter}
-            style={{ width: 160 }}
+            style={{ width: 'min(160px, 100%)', maxWidth: '100%' }}
             options={[
               { value: 'All', label: 'All Statuses' },
               { value: 'Verified', label: '✅ Verified' }
@@ -353,6 +353,7 @@ export const AdminAlumniPage = () => {
           dataSource={filteredAlumni}
           rowKey="id"
           loading={loading}
+          scroll={{ x: 'max-content' }}
           pagination={{ pageSize: 6 }}
         />
       </div>

@@ -20,6 +20,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
   margin-top: -60px;
   position: relative;
 }
@@ -28,6 +30,8 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .avatarCircle {
@@ -65,6 +69,7 @@
   display: flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
   margin-top: 20px;
 }
 
@@ -225,8 +230,76 @@
   gap: 4px;
 }
 
+.grid2Col > div {
+  min-width: 0;
+}
+
 @media (max-width: 992px) {
   .grid2Col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cardHeader {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.infoGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.infoVal {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.certItem {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.certItem > div:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .coverBanner {
+    height: 130px;
+  }
+  .profileHeaderContent {
+    padding: 0 18px 20px 18px;
+    margin-top: -42px;
+    align-items: flex-start;
+  }
+  .avatarWrapper {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .avatarCircle {
+    width: 84px;
+    height: 84px;
+    margin-top: -12px;
+    font-size: 26px;
+  }
+  .profileName {
+    font-size: 20px;
+  }
+  .actionBtnGroup {
+    width: 100%;
+    margin-top: 4px;
+  }
+  .editBtn,
+  .uploadResumeBtn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .card {
+    padding: 18px 16px;
+  }
+  .infoGrid {
     grid-template-columns: 1fr;
   }
 }

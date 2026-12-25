@@ -12,7 +12,9 @@ import {
   FiLogOut,
   FiSearch,
   FiSun,
-  FiMoon
+  FiMoon,
+  FiMenu,
+  FiX
 } from 'react-icons/fi';
 import { FaGraduationCap } from 'react-icons/fa';
 import { authService } from '../../services/authService';
@@ -36,14 +38,31 @@ export const AlumniLayout = ({ children, onSearch }) => {
   const notifContainerRef = useRef(null);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const searchContainerRef = useRef(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [directoryStudents, setDirectoryStudents] = useState([]);
   const [searchingStudents, setSearchingStudents] = useState(false);
 
-  // Clear search query whenever pathname changes
+  // Clear search query and close mobile drawer/dropdowns whenever pathname changes
   useEffect(() => {
     setSearchQuery('');
     setShowSearchDropdown(false);
+    setShowNotifDropdown(false);
+    setMobileMenuOpen(false);
   }, [location.pathname, setSearchQuery]);
+
+  // Close mobile drawer on Escape key
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   // Close notifications dropdown on click outside
   useEffect(() => {
@@ -193,12 +212,50 @@ export const AlumniLayout = ({ children, onSearch }) => {
 
   return (
     <div className={styles.dashboardLayout}>
-      {/* 1. Fixed Left Sidebar */}
-      <aside className={styles.sidebar}>
+      {mobileMenuOpen && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* 1. Fixed Left Sidebar / Mobile Off-Canvas Drawer */}
+      <aside
+        id="alumni-sidebar-nav"
+        aria-label="Alumni navigation"
+        className={`${styles.sidebar} ${mobileMenuOpen ? styles.sidebarOpen : ''}`}
+      >
         <div className={styles.sidebarTop}>
-          <div className={styles.sidebarLogoRow} onClick={() => navigate('/alumni/dashboard')}>
-            <FaGraduationCap className={styles.sidebarLogoIcon} />
-            <span className={styles.sidebarLogoText}>AlumniConnect</span>
+          <div className={styles.sidebarBrandHeader}>
+            <div
+              className={styles.sidebarLogoRow}
+              role="button"
+              tabIndex={0}
+              aria-label="Go to alumni dashboard"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate('/alumni/dashboard');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  navigate('/alumni/dashboard');
+                }
+              }}
+            >
+              <FaGraduationCap className={styles.sidebarLogoIcon} />
+              <span className={styles.sidebarLogoText}>AlumniConnect</span>
+            </div>
+            <button
+              type="button"
+              className={styles.mobileCloseBtn}
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <FiX size={20} />
+            </button>
           </div>
           <span className={styles.sidebarSubtitle}>ALUMNI NETWORK</span>
 
@@ -209,8 +266,23 @@ export const AlumniLayout = ({ children, onSearch }) => {
               return (
                 <div
                   key={item.path}
+                  role="button"
+                  tabIndex={0}
+                  title={t(item.labelKey)}
+                  aria-label={t(item.labelKey)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`${styles.navItem} ${isActive ? styles.activeNavItem : ''}`}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    navigate(item.path);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setMobileMenuOpen(false);
+                      navigate(item.path);
+                    }
+                  }}
                 >
                   <Icon size={18} />
                   <span className={styles.navItemText}>{t(item.labelKey)}</span>
@@ -221,7 +293,16 @@ export const AlumniLayout = ({ children, onSearch }) => {
         </div>
 
         <div className={styles.sidebarBottom}>
-          <button className={styles.logoutBtn} onClick={handleLogout}>
+          <button
+            type="button"
+            className={styles.logoutBtn}
+            title={t('logout')}
+            aria-label={t('logout')}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+          >
             <FiLogOut size={18} />
             <span className={styles.navItemText}>{t('logout')}</span>
           </button>
@@ -232,11 +313,27 @@ export const AlumniLayout = ({ children, onSearch }) => {
       <div className={styles.mainContainer}>
         {/* Top Header */}
         <header className={styles.topHeader}>
+          <button
+            type="button"
+            className={styles.menuToggleBtn}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="alumni-sidebar-nav"
+            onClick={() => {
+              setShowSearchDropdown(false);
+              setShowNotifDropdown(false);
+              setMobileMenuOpen((prev) => !prev);
+            }}
+          >
+            <FiMenu size={22} />
+          </button>
+
           <div className={styles.headerSearchContainer} ref={searchContainerRef}>
             <FiSearch className={styles.searchIcon} />
             <input
               type="text"
               placeholder="Search students, events, mentorships, fundraising..."
+              aria-label="Search students, events, mentorships, fundraising"
               className={styles.searchInput}
               value={searchQuery}
               onChange={(e) => {
@@ -303,16 +400,21 @@ export const AlumniLayout = ({ children, onSearch }) => {
             {/* Notification Bell Dropdown Container */}
             <div className={styles.notifContainer} ref={notifContainerRef}>
               <button
+                type="button"
                 className={styles.bellBtn}
                 title="Notifications"
+                aria-label="Notifications"
+                aria-expanded={showNotifDropdown}
                 onClick={() => setShowNotifDropdown(!showNotifDropdown)}
               >
-                <FiBell />
-                {unreadCount > 0 && (
-                  <span className={styles.bellBadge} style={{ position: 'absolute', top: 2, right: 2, background: '#ef4444', color: '#fff', borderRadius: '50%', fontSize: 9, width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
+                <span className={styles.bellIconWrap}>
+                  <FiBell />
+                  {unreadCount > 0 && (
+                    <span className={styles.bellBadge} style={{ position: 'absolute', top: -2, right: -2, background: '#ef4444', color: '#fff', borderRadius: '50%', fontSize: 9, width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </span>
               </button>
 
               {showNotifDropdown && (
@@ -359,15 +461,30 @@ export const AlumniLayout = ({ children, onSearch }) => {
             </div>
 
             <button
+              type="button"
               className={styles.bellBtn}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <FiSun /> : <FiMoon />}
             </button>
 
-            <div className={styles.userInfoBox} onClick={() => navigate('/alumni/profile')}>
-              <div style={{ textAlign: 'right' }}>
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={alumni?.name ? `Open profile for ${alumni.name}` : 'Open alumni profile'}
+              title={alumni?.name || 'Alumni Profile'}
+              className={styles.userInfoBox}
+              onClick={() => navigate('/alumni/profile')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate('/alumni/profile');
+                }
+              }}
+            >
+              <div className={styles.userInfoText}>
                 <div className={styles.userName}>{alumni?.name || 'Alumni'}</div>
                 <div className={styles.userBadge}>ALUMNI{alumni?.batch ? `, CLASS OF ${alumni.batch}` : ''}</div>
               </div>

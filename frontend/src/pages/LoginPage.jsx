@@ -111,32 +111,30 @@ export const LoginPage = () => {
             requiredMark={false}
           >
             {/* Email / User ID */}
+            <label htmlFor="login_form_email" className={styles.fieldLabel}>Email / User ID</label>
             <Form.Item
               name="email"
               rules={[{ required: true, message: 'Please enter your Email or User ID' }]}
             >
-              <div>
-                <label className={styles.fieldLabel}>Email / User ID</label>
-                <Input
-                  placeholder="john@example.edu or User ID"
-                  className={styles.customInput}
-                />
-              </div>
+              <Input
+                id="login_form_email"
+                placeholder="john@example.edu or User ID"
+                className={styles.customInput}
+              />
             </Form.Item>
 
             {/* Password */}
+            <label htmlFor="login_form_password" className={styles.fieldLabel}>Password</label>
             <Form.Item
               name="password"
               rules={[{ required: true, message: 'Please enter your password' }]}
               style={{ marginBottom: '12px' }}
             >
-              <div>
-                <label className={styles.fieldLabel}>Password</label>
-                <Input.Password
-                  placeholder="••••••••"
-                  className={styles.customInput}
-                />
-              </div>
+              <Input.Password
+                id="login_form_password"
+                placeholder="••••••••"
+                className={styles.customInput}
+              />
             </Form.Item>
 
             {/* Remember Me & Forgot Password */}

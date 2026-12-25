@@ -4,6 +4,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 24px;
 }
 
@@ -22,7 +24,8 @@
 
 .tabRow {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 24px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 12px;
@@ -188,6 +191,38 @@
 @media (max-width: 700px) {
   .mentorGrid {
     grid-template-columns: 1fr;
+  }
+  .pageTitle {
+    font-size: 22px;
+  }
+  .tabBtn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .mentorCard {
+    min-width: 0;
+    padding: 18px 16px;
+  }
+  .mentorHeader > div:last-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .cardFooter {
+    flex-wrap: wrap;
+  }
+  .sessionCard {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+  }
+  .sessionCard > div {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .sessionCard > div > div {
+    flex-wrap: wrap;
   }
 }
 

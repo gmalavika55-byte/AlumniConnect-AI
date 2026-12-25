@@ -5,6 +5,7 @@ import { FiDownload, FiBriefcase, FiCpu, FiUser, FiCheckCircle, FiXCircle, FiInf
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { downloadCsv } from '../utils/exportCsv';
 import api from '../services/api';
+import styles from './AdminReportsPage.module.css';
 
 const AI_REQUEST_TIMEOUT_MS = 60000;
 const MAX_ANALYTICS_RETRIES = 3;
@@ -400,24 +401,24 @@ export const AdminReportsPage = () => {
             </h2>
 
             {/* Compact Summary Metrics Panel */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 20, padding: '16px 20px', background: 'var(--ac-bg-input)', borderRadius: 12, border: '1px solid var(--ac-border)', marginBottom: 24, textAlign: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 20, padding: '16px 20px', background: 'var(--ac-bg-input)', borderRadius: 12, border: '1px solid var(--ac-border)', marginBottom: 24, textAlign: 'center' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Overall Placement Rate</div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: '#16a34a', marginTop: 4 }}>{overallPlacementRate}</div>
               </div>
-              <div style={{ borderLeft: '1px solid var(--ac-border)' }}>
+              <div className={styles.metricDivider}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Students Placed</div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ac-text-primary)', marginTop: 4 }}>{studentsPlaced}</div>
               </div>
-              <div style={{ borderLeft: '1px solid var(--ac-border)' }}>
+              <div className={styles.metricDivider}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Average Salary Package</div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ac-text-primary)', marginTop: 4 }}>{avgPackage}</div>
               </div>
-              <div style={{ borderLeft: '1px solid var(--ac-border)' }}>
+              <div className={styles.metricDivider}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Highest Salary Package</div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ac-brand)', marginTop: 4 }}>{highestPackage}</div>
               </div>
-              <div style={{ borderLeft: '1px solid var(--ac-border)' }}>
+              <div className={styles.metricDivider}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Recruiting Companies</div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ac-text-primary)', marginTop: 4 }}>{drivesCount}</div>
               </div>
@@ -442,10 +443,10 @@ export const AdminReportsPage = () => {
               {departmentAnalytics.length === 0 ? (
                 <p style={{ color: 'var(--ac-text-secondary)', margin: 0 }}>No department placement data available.</p>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
                   {departmentAnalytics.map((deptItem, idx) => (
                     <div key={idx} style={{ background: 'var(--ac-bg-input)', padding: '12px 16px', borderRadius: 8, border: '1px solid var(--ac-border)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 6 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 6 }}>
                         <span>{deptItem.department}</span>
                         <span style={{ color: '#16a34a' }}>{deptItem.placementRate}% ({deptItem.placedStudents}/{deptItem.totalStudents})</span>
                       </div>
@@ -465,6 +466,7 @@ export const AdminReportsPage = () => {
               </h3>
               <Table
                 dataSource={placementCompaniesTable}
+                scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{ emptyText: 'No recruiting company records available.' }}
                 columns={[
@@ -513,7 +515,7 @@ export const AdminReportsPage = () => {
                 </div>
               ) : (
                 <div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 14 }}>
                     <div style={{ backgroundColor: 'var(--ac-bg-card)', padding: '14px 16px', borderRadius: 10, border: '1px solid var(--ac-border)' }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Total Students Assessed</div>
                       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ac-text-primary)', marginTop: 4 }}>
@@ -552,7 +554,7 @@ export const AdminReportsPage = () => {
 
                   {/* Visual Progress Bar */}
                   <div style={{ marginTop: 14, backgroundColor: 'var(--ac-bg-card)', padding: '12px 16px', borderRadius: 8, border: '1px solid var(--ac-border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 6 }}>
                       <span>Predicted Placement Ratio ({overallMlData.predictedPlacedCount} Will Be Placed / {overallMlData.predictedNotPlacedCount} Unlikely)</span>
                       <span style={{ color: 'var(--ac-brand)', fontWeight: 700 }}>{overallMlData.predictedPlacementRate}% Rate</span>
                     </div>
@@ -599,7 +601,7 @@ export const AdminReportsPage = () => {
             ) : predictionData ? (
               <div style={{ backgroundColor: 'var(--ac-bg-input)', borderRadius: 12, border: '1px solid var(--ac-border)', padding: 20 }}>
                 {/* Selected Student Information Header */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid var(--ac-border)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 16, paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid var(--ac-border)' }}>
                   <div>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase', display: 'block' }}>Student Name</span>
                     <strong style={{ fontSize: 15, color: 'var(--ac-text-primary)' }}>{predictionData.student.name || 'Student #' + predictionData.student.studentId}</strong>
@@ -619,7 +621,7 @@ export const AdminReportsPage = () => {
                 </div>
 
                 {/* Machine Learning Prediction Result Card */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 20 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16, marginBottom: 20 }}>
                   <div style={{ backgroundColor: 'var(--ac-bg-card)', padding: 16, borderRadius: 10, border: '1px solid var(--ac-border)' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ac-text-secondary)', textTransform: 'uppercase' }}>Predicted Outcome</div>
                     <div style={{ marginTop: 8 }}>
@@ -658,7 +660,7 @@ export const AdminReportsPage = () => {
                     <h4 style={{ fontSize: 13, fontWeight: 700, color: 'var(--ac-text-primary)', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: 6 }}>
                       <FiBarChart2 color="var(--ac-brand)" /> Random Forest Model Performance Metrics (Test Set Evaluation)
                     </h4>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, textAlign: 'center' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))', gap: 12, textAlign: 'center' }}>
                       <div style={{ background: 'var(--ac-bg-input)', padding: 8, borderRadius: 6 }}>
                         <div style={{ fontSize: 11, color: 'var(--ac-text-secondary)' }}>Accuracy</div>
                         <strong style={{ fontSize: 15, color: '#16a34a' }}>{predictionData.result.modelMetrics.accuracy !== null ? `${predictionData.result.modelMetrics.accuracy}%` : 'N/A'}</strong>
@@ -693,7 +695,7 @@ export const AdminReportsPage = () => {
                     <h4 style={{ fontSize: 13, fontWeight: 700, color: 'var(--ac-text-primary)', margin: '0 0 12px 0' }}>
                       Random Forest Feature Importance Weights
                     </h4>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
                       {predictionData.result.featureImportance.map((f, fIdx) => (
                         <div key={fIdx} style={{ fontSize: 12, color: 'var(--ac-text-primary)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -734,7 +736,7 @@ export const AdminReportsPage = () => {
             </h2>
 
             {/* Row 1: Industry & Sector and Specialization Skills side-by-side */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 24, marginBottom: 24, alignItems: 'start' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 24, marginBottom: 24, alignItems: 'start' }}>
               {/* Alumni Distribution / Industry & Sector Container */}
               <div
                 ref={alumniDistributionRef}
@@ -757,7 +759,7 @@ export const AdminReportsPage = () => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {sectorList.map((sec, idx) => (
                       <div key={idx}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 4 }}>
                           <span>{sec.sector}</span>
                           <span style={{ color: 'var(--ac-brand)' }}>{sec.count} Alumni ({sec.percentage}%)</span>
                         </div>
@@ -772,7 +774,7 @@ export const AdminReportsPage = () => {
 
               {/* Skill Analytics Container */}
               <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 12, border: '1px solid var(--ac-border)', padding: 24, height: 'fit-content' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
                   <h3 style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--ac-text-primary)', margin: 0 }}>
                     Professional Specialization Skills
                   </h3>
@@ -788,7 +790,7 @@ export const AdminReportsPage = () => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {skillAnalytics.slice(0, 5).map((sk, idx) => (
                       <div key={idx}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 4 }}>
                           <span>{sk.skill}</span>
                           <span style={{ color: '#16a34a' }}>{sk.placementRate}% ({sk.placedCount}/{sk.studentCount} Placed)</span>
                         </div>
@@ -810,7 +812,7 @@ export const AdminReportsPage = () => {
               {aiInsights.length === 0 ? (
                 <p style={{ color: 'var(--ac-text-secondary)', margin: 0 }}>No AI insights generated yet.</p>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
                   {aiInsights.map((insight, idx) => (
                     <div key={idx} style={{ background: 'var(--ac-bg-input)', padding: 14, borderRadius: 8, borderLeft: '4px solid var(--ac-brand)' }}>
                       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ac-text-primary)', fontWeight: 600, lineHeight: 1.5 }}>
@@ -841,7 +843,7 @@ export const AdminReportsPage = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {skillAnalytics.map((sk, idx) => (
               <div key={idx}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--ac-text-primary)', marginBottom: 4 }}>
                   <span>{sk.skill}</span>
                   <span style={{ color: '#16a34a' }}>{sk.placementRate}% ({sk.placedCount}/{sk.studentCount} Placed)</span>
                 </div>

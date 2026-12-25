@@ -28,12 +28,42 @@
   padding: 24px 18px;
 }
 
+.sidebarBrandHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
 .sidebarLogoRow {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 4px;
   cursor: pointer;
+}
+
+.mobileCloseBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mobileCloseBtn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.mobileBackdrop {
+  display: none;
 }
 
 .sidebarLogoIcon {
@@ -132,15 +162,36 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   padding: 0 32px;
   position: sticky;
   top: 0;
   z-index: 90;
 }
 
+.menuToggleBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ac-text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.menuToggleBtn:hover {
+  background-color: var(--ac-bg-input);
+}
+
 .headerSearchContainer {
   position: relative;
-  width: 380px;
+  flex: 1;
+  min-width: 0;
+  max-width: 380px;
 }
 
 .searchIcon {
@@ -239,6 +290,7 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  flex-shrink: 0;
 }
 
 .bellBtn {
@@ -251,6 +303,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 8px;
+}
+
+.bellIconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
 }
 
 .bellBadge {
@@ -268,6 +330,11 @@
   align-items: center;
   gap: 12px;
   cursor: pointer;
+  border-radius: 8px;
+}
+
+.userInfoText {
+  text-align: right;
 }
 
 .userName {
@@ -298,34 +365,6 @@
 .contentContainer {
   padding: 32px;
   flex: 1;
-}
-
-@media (max-width: 992px) {
-  .sidebar {
-    width: 80px;
-  }
-  .sidebarLogoText, .sidebarSubtitle, .navItemText {
-    display: none;
-  }
-  .navItem {
-    justify-content: center;
-    padding: 12px;
-  }
-  .logoutBtn {
-    justify-content: center;
-  }
-}
-
-@media (max-width: 640px) {
-  .topHeader {
-    padding: 0 16px;
-  }
-  .contentContainer {
-    padding: 20px 16px;
-  }
-  .headerSearchContainer {
-    width: 180px;
-  }
 }
 
 /* Notification Dropdown Styles */
@@ -449,4 +488,123 @@
   text-align: center;
   font-size: 13px;
   color: var(--ac-text-secondary);
+}
+
+@media (max-width: 992px) {
+  .sidebar {
+    width: 80px;
+  }
+  .sidebarLogoText, .sidebarSubtitle, .navItemText {
+    display: none;
+  }
+  .navItem {
+    justify-content: center;
+    padding: 12px;
+  }
+  .logoutBtn {
+    justify-content: center;
+  }
+  .topHeader {
+    padding: 0 20px;
+  }
+  .contentContainer {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobileBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.5);
+    z-index: 1050;
+  }
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 260px;
+    max-width: 82vw;
+    height: 100vh;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 1100;
+    overflow-y: auto;
+  }
+  .sidebarOpen {
+    transform: translateX(0);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.28);
+  }
+  .sidebarLogoText, .navItemText {
+    display: inline-block;
+  }
+  .sidebarSubtitle {
+    display: block;
+  }
+  .navItem {
+    justify-content: flex-start;
+    padding: 11px 16px;
+  }
+  .logoutBtn {
+    justify-content: flex-start;
+  }
+  .mobileCloseBtn {
+    display: inline-flex;
+  }
+  .menuToggleBtn {
+    display: inline-flex;
+  }
+  .topHeader {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .headerSearchContainer {
+    max-width: none;
+  }
+  .searchIcon {
+    left: 12px;
+  }
+  .searchInput {
+    padding-left: 36px;
+    padding-right: 10px;
+    font-size: 13px;
+  }
+  .searchDropdown {
+    position: fixed;
+    top: 68px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 65vh;
+  }
+  .headerRight {
+    gap: 4px;
+  }
+  .bellBtn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .userInfoBox {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    gap: 0;
+  }
+  .userInfoText {
+    display: none;
+  }
+  .notifDropdown {
+    position: fixed;
+    top: 68px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 84px);
+  }
+  .contentContainer {
+    padding: 20px 16px;
+  }
 }

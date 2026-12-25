@@ -59,7 +59,7 @@ export const EventRegisterModal = ({ visible, event, onClose, onRegisterSuccess 
         <Form.Item name="email" label="College Email" rules={[{ required: true, type: 'email' }]}>
           <Input />
         </Form.Item>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
           <Form.Item name="department" label="Department">
             <Input disabled />
           </Form.Item>

@@ -16,7 +16,9 @@ import {
   FiHeart,
   FiCheckCircle,
   FiInfo,
-  FiBarChart2
+  FiBarChart2,
+  FiMenu,
+  FiX
 } from 'react-icons/fi';
 import { FaGraduationCap } from 'react-icons/fa';
 import { authService } from '../../services/authService';
@@ -35,6 +37,26 @@ export const AdminLayout = ({ children, onSearch }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [isNotifModalOpen, setIsNotifModalOpen] = useState(false);
   const [loadingNotifs, setLoadingNotifs] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Close mobile drawer whenever pathname changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // Close mobile drawer on Escape key
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const currentUser = authService.getCurrentUser();
   const adminName = currentUser?.name || 'Dr. Sarah Jenkins';
@@ -150,12 +172,50 @@ export const AdminLayout = ({ children, onSearch }) => {
 
   return (
     <div className={styles.dashboardLayout}>
-      {/* 1. Fixed Left Sidebar */}
-      <aside className={styles.sidebar}>
+      {mobileMenuOpen && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* 1. Fixed Left Sidebar / Mobile Off-Canvas Drawer */}
+      <aside
+        id="admin-sidebar-nav"
+        aria-label="Admin navigation"
+        className={`${styles.sidebar} ${mobileMenuOpen ? styles.sidebarOpen : ''}`}
+      >
         <div className={styles.sidebarTop}>
-          <div className={styles.sidebarLogoRow} onClick={() => navigate('/admin/dashboard')} style={{ cursor: 'pointer' }}>
-            <FaGraduationCap className={styles.sidebarLogoIcon} />
-            <span className={styles.sidebarLogoText}>AlumniConnect</span>
+          <div className={styles.sidebarBrandHeader}>
+            <div
+              className={styles.sidebarLogoRow}
+              role="button"
+              tabIndex={0}
+              aria-label="Go to admin dashboard"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate('/admin/dashboard');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  navigate('/admin/dashboard');
+                }
+              }}
+            >
+              <FaGraduationCap className={styles.sidebarLogoIcon} />
+              <span className={styles.sidebarLogoText}>AlumniConnect</span>
+            </div>
+            <button
+              type="button"
+              className={styles.mobileCloseBtn}
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <FiX size={20} />
+            </button>
           </div>
           <span className={styles.sidebarSubtitle}>ADMINISTRATION NETWORK</span>
 
@@ -166,8 +226,23 @@ export const AdminLayout = ({ children, onSearch }) => {
               return (
                 <div
                   key={item.path}
+                  role="button"
+                  tabIndex={0}
+                  title={t(item.labelKey)}
+                  aria-label={t(item.labelKey)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`${styles.navItem} ${isActive ? styles.activeNavItem : ''}`}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    navigate(item.path);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setMobileMenuOpen(false);
+                      navigate(item.path);
+                    }
+                  }}
                 >
                   <Icon size={18} />
                   <span className={styles.navItemText}>{t(item.labelKey)}</span>
@@ -178,7 +253,16 @@ export const AdminLayout = ({ children, onSearch }) => {
         </div>
 
         <div className={styles.sidebarBottom}>
-          <button className={styles.logoutBtn} onClick={handleLogout}>
+          <button
+            type="button"
+            className={styles.logoutBtn}
+            title={t('logout')}
+            aria-label={t('logout')}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+          >
             <FiLogOut size={18} />
             <span className={styles.navItemText}>{t('logout')}</span>
           </button>
@@ -189,11 +273,23 @@ export const AdminLayout = ({ children, onSearch }) => {
       <div className={styles.mainContainer}>
         {/* Top Header */}
         <header className={styles.topHeader}>
+          <button
+            type="button"
+            className={styles.menuToggleBtn}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="admin-sidebar-nav"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+          >
+            <FiMenu size={22} />
+          </button>
+
           <div className={styles.headerSearchContainer}>
             <FiSearch className={styles.searchIcon} />
             <input
               type="text"
               placeholder="Search system activities, users, or records..."
+              aria-label="Search system activities, users, or records"
               className={styles.searchInput}
               onChange={(e) => onSearch && onSearch(e.target.value)}
             />
@@ -202,44 +298,65 @@ export const AdminLayout = ({ children, onSearch }) => {
           <div className={styles.headerRight}>
             <div style={{ position: 'relative', display: 'inline-block' }}>
               <button
+                type="button"
                 className={styles.bellBtn}
                 title="System Notifications"
+                aria-label="System Notifications"
+                aria-expanded={isNotifModalOpen}
                 onClick={handleOpenNotifModal}
               >
-                <FiBell />
-                {unreadCount > 0 && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '-2px',
-                      right: '-2px',
-                      backgroundColor: '#ef4444',
-                      color: '#ffffff',
-                      fontSize: '10px',
-                      fontWeight: 'bold',
-                      borderRadius: '10px',
-                      padding: '2px 5px',
-                      minWidth: '16px',
-                      textAlign: 'center',
-                      lineHeight: 1
-                    }}
-                  >
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
+                <span className={styles.bellIconWrap}>
+                  <FiBell />
+                  {unreadCount > 0 && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '-2px',
+                        right: '-2px',
+                        backgroundColor: '#ef4444',
+                        color: '#ffffff',
+                        fontSize: '10px',
+                        fontWeight: 'bold',
+                        borderRadius: '10px',
+                        padding: '2px 5px',
+                        minWidth: '16px',
+                        textAlign: 'center',
+                        lineHeight: 1
+                      }}
+                    >
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </span>
               </button>
             </div>
 
             <button
+              type="button"
               className={styles.bellBtn}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <FiSun /> : <FiMoon />}
             </button>
 
-            <div className={styles.userInfoBox} onClick={() => navigate('/admin/settings')} style={{ cursor: 'pointer' }}>
-              <div style={{ textAlign: 'right' }}>
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={`Open admin settings for ${adminName}`}
+              title={adminName}
+              className={styles.userInfoBox}
+              onClick={() => navigate('/admin/settings')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate('/admin/settings');
+                }
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <div className={styles.userInfoText}>
                 <div className={styles.userName}>{adminName}</div>
                 <div className={styles.userBadge}>{adminBadge}</div>
               </div>
@@ -257,7 +374,7 @@ export const AdminLayout = ({ children, onSearch }) => {
       {/* Real Backend Admin Notifications Modal */}
       <Modal
         title={
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: '24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: '24px', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontWeight: 700, fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FiBell style={{ color: '#1677ff' }} /> Admin Notifications ({notifications.length})
             </span>
@@ -300,7 +417,7 @@ export const AdminLayout = ({ children, onSearch }) => {
                     position: 'relative'
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px', flexWrap: 'wrap', gap: 6 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       {isUnread ? (
                         <Tag color="processing" style={{ margin: 0, fontSize: '11px' }}>UNREAD</Tag>

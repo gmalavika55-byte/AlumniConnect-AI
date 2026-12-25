@@ -327,7 +327,7 @@ export const AdminMentorshipPage = () => {
       </div>
 
       {/* Statistics Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 20, marginBottom: 24 }}>
         <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 12, border: '1px solid var(--ac-border)', padding: 20 }}>
           <div style={{ fontSize: 12, color: 'var(--ac-text-secondary)', fontWeight: 700, textTransform: 'uppercase' }}>Active Connections</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--ac-text-primary)', marginTop: 4 }}>
@@ -351,7 +351,7 @@ export const AdminMentorshipPage = () => {
       {/* Filtering Tabs & Search */}
       <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 14, border: '1px solid var(--ac-border)', padding: 20, marginBottom: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {[
               { id: 'pending', label: 'Pending Requests' },
               { id: 'active', label: 'Active Mentorships' },
@@ -373,7 +373,7 @@ export const AdminMentorshipPage = () => {
             placeholder="Search by student or mentor name..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            style={{ width: 280, borderRadius: 8 }}
+            style={{ width: 'min(280px, 100%)', borderRadius: 8 }}
           />
         </div>
 
@@ -384,6 +384,7 @@ export const AdminMentorshipPage = () => {
             dataSource={pendingList}
             columns={pendingColumns}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 5 }}
             locale={{ emptyText: 'No pending mentorship requests' }}
           />
@@ -394,6 +395,7 @@ export const AdminMentorshipPage = () => {
             dataSource={activeList}
             columns={activeColumns}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 5 }}
             locale={{ emptyText: 'No active mentorships' }}
           />
@@ -404,6 +406,7 @@ export const AdminMentorshipPage = () => {
             dataSource={completedList}
             columns={completedColumns}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 5 }}
             locale={{ emptyText: 'No completed mentorships' }}
           />
@@ -414,6 +417,7 @@ export const AdminMentorshipPage = () => {
             dataSource={declinedList}
             columns={declinedColumns}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 5 }}
             locale={{ emptyText: 'No declined mentorship requests' }}
           />

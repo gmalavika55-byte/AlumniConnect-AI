@@ -146,7 +146,7 @@ export const RequestMentorshipModal = ({ visible, mentor, onClose, onRequestSucc
           />
         </Form.Item>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
           <Form.Item name="date" label="Preferred Date">
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>

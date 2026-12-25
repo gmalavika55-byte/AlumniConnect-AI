@@ -297,7 +297,7 @@ export const AlumniFundraisingPage = () => {
       </div>
 
       {/* Summary Cards Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 20, marginBottom: 24 }}>
         <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 20 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-muted)', textTransform: 'uppercase' }}>TOTAL DONATIONS</div>
           <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--ac-brand)', margin: '4px 0 0 0' }}>₹{totalDonations.toLocaleString()}</div>
@@ -313,9 +313,9 @@ export const AlumniFundraisingPage = () => {
 
       <Spin spinning={loading}>
         {/* 2-Column Main Layout */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 24 }}>
           {/* Active Campaigns List */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ac-text-primary)', margin: '0 0 16px 0' }}>Active Fundraising Campaigns</h3>
             {campaigns.length === 0 ? (
               <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 40, textAlign: 'center' }}>
@@ -347,11 +347,11 @@ export const AlumniFundraisingPage = () => {
                         <span>Remaining: <strong style={{ color: '#16a34a' }}>₹{remaining.toLocaleString()}</strong></span>
                       </div>
 
-                      <div style={{ display: 'flex', gap: 10 }}>
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <Button
                           type="primary"
                           icon={<FiHeart />}
-                          style={{ backgroundColor: 'var(--ac-brand)', borderColor: 'var(--ac-brand)', borderRadius: 8, fontWeight: 600, flex: 1 }}
+                          style={{ backgroundColor: 'var(--ac-brand)', borderColor: 'var(--ac-brand)', borderRadius: 8, fontWeight: 600, flex: '1 1 140px' }}
                           onClick={() => handleOpenContribute(camp)}
                         >
                           Donate Now
@@ -372,7 +372,7 @@ export const AlumniFundraisingPage = () => {
           </div>
 
           {/* Contribution History Column */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ac-text-primary)', margin: '0 0 16px 0' }}>Your Contribution History</h3>
             <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24 }}>
               {history.length === 0 ? (
@@ -380,7 +380,7 @@ export const AlumniFundraisingPage = () => {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {history.map(item => (
-                    <div key={item.id} style={{ padding: 14, backgroundColor: 'var(--ac-bg-input)', borderRadius: 12, border: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div key={item.id} style={{ padding: 14, backgroundColor: 'var(--ac-bg-input)', borderRadius: 12, border: '1px solid var(--ac-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                       <div>
                         <strong style={{ fontSize: 14, color: 'var(--ac-text-primary)', display: 'block' }}>{item.campaign}</strong>
                         <span style={{ fontSize: 12, color: 'var(--ac-text-secondary)' }}>{item.date}</span>
@@ -434,7 +434,7 @@ export const AlumniFundraisingPage = () => {
             <span>Payments are processed securely via <strong>Razorpay Test Sandbox</strong>.</span>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
             <Button onClick={() => setIsContributeOpen(false)}>Cancel</Button>
             <Button
               type="primary"

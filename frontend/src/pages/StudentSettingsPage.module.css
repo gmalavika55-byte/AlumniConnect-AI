@@ -22,8 +22,12 @@
 
 .settingsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: 24px;
+}
+
+.settingsGrid > * {
+  min-width: 0;
 }
 
 .card {
@@ -48,8 +52,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   padding: 16px 0;
   border-bottom: 1px solid var(--ac-border);
+}
+
+.settingRow > div:first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .settingRow:last-child {
@@ -88,5 +98,14 @@
 @media (max-width: 850px) {
   .settingsGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pageTitle {
+    font-size: 22px;
+  }
+  .card {
+    padding: 20px 16px;
   }
 }

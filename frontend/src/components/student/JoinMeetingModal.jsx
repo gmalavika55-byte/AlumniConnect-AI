@@ -97,7 +97,7 @@ export const JoinMeetingModal = ({ visible, session, onClose }) => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <Button onClick={onClose} style={{ fontWeight: 600, height: 40 }}>
             Cancel
           </Button>

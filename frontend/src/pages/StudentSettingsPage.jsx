@@ -183,12 +183,12 @@ export const StudentSettingsPage = () => {
             </h3>
 
             <div style={{ marginBottom: 20 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--ac-text-primary)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                  <h4 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--ac-text-primary)', overflowWrap: 'anywhere' }}>
                     {studentProfile?.name || student?.name || 'Student Member'}
                   </h4>
-                  <p style={{ margin: '2px 0 0 0', fontSize: 13, color: 'var(--ac-text-secondary)' }}>
+                  <p style={{ margin: '2px 0 0 0', fontSize: 13, color: 'var(--ac-text-secondary)', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                     <FiMail style={{ marginRight: 6, verticalAlign: 'middle' }} />
                     {studentProfile?.email || student?.email || 'N/A'}
                   </p>

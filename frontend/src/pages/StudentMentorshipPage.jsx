@@ -509,7 +509,7 @@ export const StudentMentorshipPage = () => {
                 </p>
               </div>
             ) : hasSearchedAi && aiRecommendations.length > 0 ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, marginTop: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16, marginTop: 20 }}>
                 {aiRecommendations.map((rec) => (
                   <div key={rec.alumniId} style={{
                     backgroundColor: 'var(--ac-bg-input)',
@@ -518,10 +518,11 @@ export const StudentMentorshipPage = () => {
                     padding: 18,
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
+                    minWidth: 0
                   }}>
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                         <div>
                           <h4 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ac-text-primary)', margin: 0 }}>
                             {rec.name}
@@ -549,7 +550,7 @@ export const StudentMentorshipPage = () => {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+                    <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                       <button
                         className={styles.secondaryBtn}
                         style={{ flex: 1, height: 36, fontSize: 12.5 }}

@@ -313,7 +313,7 @@ export const AdminStudentsPage = () => {
         alignItems: 'center',
         flexWrap: 'wrap'
       }}>
-        <div style={{ flex: 1, minWidth: 240 }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <Input
             prefix={<FiSearch style={{ color: 'var(--ac-text-secondary)', marginRight: 6 }} />}
             placeholder="Search by student name, register number, or email..."
@@ -323,12 +323,12 @@ export const AdminStudentsPage = () => {
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: '100%' }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ac-text-secondary)' }}>Department:</span>
           <Select
             value={deptFilter}
             onChange={setDeptFilter}
-            style={{ width: 240 }}
+            style={{ width: 'min(240px, 100%)', maxWidth: '100%' }}
             options={[
               { value: 'All', label: 'All Departments' },
               { value: 'Computer Science & Engineering', label: 'Computer Science' },
@@ -349,6 +349,7 @@ export const AdminStudentsPage = () => {
           dataSource={filteredStudents}
           rowKey="id"
           loading={loading}
+          scroll={{ x: 'max-content' }}
           pagination={{ pageSize: 6 }}
         />
       </div>

@@ -252,7 +252,7 @@ export const AlumniMentorshipPage = () => {
           </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: 24 }}>
           {filteredRequests.map(req => (
             <div key={req.id} style={{
               backgroundColor: 'var(--ac-bg-card)',
@@ -262,7 +262,8 @@ export const AlumniMentorshipPage = () => {
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
+              boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+              minWidth: 0
             }}>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>

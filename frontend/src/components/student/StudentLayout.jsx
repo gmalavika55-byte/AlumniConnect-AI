@@ -4,7 +4,7 @@ import { message, Modal } from 'antd';
 import {
   FiGrid, FiUser, FiCalendar,
   FiUsers, FiBell, FiSettings, FiLogOut, FiSearch,
-  FiSun, FiMoon
+  FiSun, FiMoon, FiMenu, FiX
 } from 'react-icons/fi';
 import { FaGraduationCap } from 'react-icons/fa';
 import { authService } from '../../services/authService';
@@ -22,15 +22,32 @@ export const StudentLayout = ({ children }) => {
 
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const searchContainerRef = useRef(null);
   const notifContainerRef = useRef(null);
   const unreadCount = (studentNotifications || []).filter(n => !n.read).length;
 
-  // Clear search query whenever pathname changes
+  // Clear search query and close mobile drawer/dropdowns whenever pathname changes
   useEffect(() => {
     setSearchQuery('');
     setShowDropdown(false);
+    setShowNotifDropdown(false);
+    setMobileMenuOpen(false);
   }, [location.pathname, setSearchQuery]);
+
+  // Close mobile drawer on Escape key
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   // Close search & notification dropdowns on click outside
   useEffect(() => {
@@ -94,12 +111,50 @@ export const StudentLayout = ({ children }) => {
 
   return (
     <div className={styles.dashboardLayout}>
-      {/* Fixed Left Sidebar */}
-      <aside className={styles.sidebar}>
+      {mobileMenuOpen && (
+        <div
+          className={styles.mobileBackdrop}
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Fixed Left Sidebar / Mobile Off-Canvas Drawer */}
+      <aside
+        id="student-sidebar-nav"
+        aria-label="Student navigation"
+        className={`${styles.sidebar} ${mobileMenuOpen ? styles.sidebarOpen : ''}`}
+      >
         <div className={styles.sidebarTop}>
-          <div className={styles.sidebarLogoRow} onClick={() => navigate('/')}>
-            <FaGraduationCap className={styles.sidebarLogoIcon} />
-            <span className={styles.sidebarLogoText}>AlumniConnect</span>
+          <div className={styles.sidebarBrandHeader}>
+            <div
+              className={styles.sidebarLogoRow}
+              role="button"
+              tabIndex={0}
+              aria-label="Go to landing page"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate('/');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  navigate('/');
+                }
+              }}
+            >
+              <FaGraduationCap className={styles.sidebarLogoIcon} />
+              <span className={styles.sidebarLogoText}>AlumniConnect</span>
+            </div>
+            <button
+              type="button"
+              className={styles.mobileCloseBtn}
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <FiX size={20} />
+            </button>
           </div>
           <span className={styles.sidebarSubtitle}>INSTITUTIONAL NETWORK</span>
 
@@ -113,8 +168,23 @@ export const StudentLayout = ({ children }) => {
               return (
                 <div
                   key={item.path}
+                  role="button"
+                  tabIndex={0}
+                  title={t(item.labelKey)}
+                  aria-label={t(item.labelKey)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`${styles.navItem} ${isActive ? styles.activeNavItem : ''}`}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    navigate(item.path);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setMobileMenuOpen(false);
+                      navigate(item.path);
+                    }
+                  }}
                 >
                   <Icon size={18} />
                   <span className={styles.navItemText}>{t(item.labelKey)}</span>
@@ -125,7 +195,16 @@ export const StudentLayout = ({ children }) => {
         </div>
 
         <div className={styles.sidebarBottom}>
-          <button className={styles.logoutBtn} onClick={handleLogout}>
+          <button
+            type="button"
+            className={styles.logoutBtn}
+            title={t('logout')}
+            aria-label={t('logout')}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+          >
             <FiLogOut size={18} />
             <span className={styles.navItemText}>{t('logout')}</span>
           </button>
@@ -136,11 +215,27 @@ export const StudentLayout = ({ children }) => {
       <div className={styles.mainContainer}>
         {/* Top Header */}
         <header className={styles.topHeader}>
+          <button
+            type="button"
+            className={styles.menuToggleBtn}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="student-sidebar-nav"
+            onClick={() => {
+              setShowDropdown(false);
+              setShowNotifDropdown(false);
+              setMobileMenuOpen((prev) => !prev);
+            }}
+          >
+            <FiMenu size={22} />
+          </button>
+
           <div className={styles.headerSearchContainer} ref={searchContainerRef}>
             <FiSearch className={styles.searchIcon} />
             <input
               type="text"
               placeholder="Search mentorships, alumni, or events..."
+              aria-label="Search mentorships, alumni, or events"
               className={styles.searchInput}
               value={searchQuery}
               onChange={(e) => {
@@ -205,16 +300,21 @@ export const StudentLayout = ({ children }) => {
             {/* Notification Bell Dropdown Container */}
             <div className={styles.notifContainer} ref={notifContainerRef}>
               <button
+                type="button"
                 className={styles.bellBtn}
                 title="Notifications"
+                aria-label="Notifications"
+                aria-expanded={showNotifDropdown}
                 onClick={() => setShowNotifDropdown(!showNotifDropdown)}
               >
-                <FiBell />
-                {unreadCount > 0 && (
-                  <span className={styles.bellBadge} style={{ position: 'absolute', top: 2, right: 2, background: '#ef4444', color: '#fff', borderRadius: '50%', fontSize: 9, width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
+                <span className={styles.bellIconWrap}>
+                  <FiBell />
+                  {unreadCount > 0 && (
+                    <span className={styles.bellBadge} style={{ position: 'absolute', top: -2, right: -2, background: '#ef4444', color: '#fff', borderRadius: '50%', fontSize: 9, width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </span>
               </button>
 
               {showNotifDropdown && (
@@ -261,18 +361,30 @@ export const StudentLayout = ({ children }) => {
             </div>
 
             <button
+              type="button"
               className={styles.bellBtn}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <FiSun /> : <FiMoon />}
             </button>
 
             <div
+              role="button"
+              tabIndex={0}
+              aria-label={student?.name ? `Open profile for ${student.name}` : 'Open student profile'}
+              title={student?.name || 'Student Profile'}
               className={styles.userInfoBox}
               onClick={() => navigate('/student/profile')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate('/student/profile');
+                }
+              }}
             >
-              <div style={{ textAlign: 'right' }}>
+              <div className={styles.userInfoText}>
                 <div className={styles.userName}>
                   {student?.name}
                 </div>

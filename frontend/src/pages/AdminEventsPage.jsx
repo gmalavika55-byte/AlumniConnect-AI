@@ -330,7 +330,7 @@ export const AdminEventsPage = () => {
 
       {/* Search Input, Creator Filter, and Audience Filter Bar */}
       <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 14, padding: 18, border: '1px solid var(--ac-border)', marginBottom: 24, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ flex: 1, minWidth: 240 }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <Input
             prefix={<FiSearch style={{ color: 'var(--ac-text-secondary)', marginRight: 6 }} />}
             placeholder="Search events by title, category, or speaker..."
@@ -341,7 +341,7 @@ export const AdminEventsPage = () => {
         </div>
 
         {/* Creator Filter */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: '100%' }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ac-text-secondary)' }}>Created By:</span>
           <Select
             value={creatorFilter}
@@ -351,12 +351,12 @@ export const AdminEventsPage = () => {
               { value: 'admin', label: 'Admin Created' },
               { value: 'alumni', label: 'Alumni Created' }
             ]}
-            style={{ width: 160 }}
+            style={{ width: 'min(160px, 100%)', maxWidth: '100%' }}
           />
         </div>
 
         {/* Audience Filter */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: '100%' }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ac-text-secondary)' }}>Event For:</span>
           <Select
             value={audienceFilter}
@@ -367,7 +367,7 @@ export const AdminEventsPage = () => {
               { value: 'ALUMNI', label: 'Alumni' },
               { value: 'BOTH', label: 'Everyone' }
             ]}
-            style={{ width: 160 }}
+            style={{ width: 'min(160px, 100%)', maxWidth: '100%' }}
           />
         </div>
       </div>
@@ -385,7 +385,7 @@ export const AdminEventsPage = () => {
           <p style={{ fontSize: 13.5, margin: 0 }}>No events match the selected status, search query, or audience filter.</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 24 }}>
           {filteredEvents.map(eventItem => {
             const isFull = eventItem.registeredCount >= eventItem.capacity;
 
@@ -460,7 +460,7 @@ export const AdminEventsPage = () => {
                 </div>
 
                 {/* Action Bar */}
-                <div style={{ paddingTop: 16, borderTop: '1px solid var(--ac-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ paddingTop: 16, borderTop: '1px solid var(--ac-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <Button
                     type="text"
                     icon={<FiEye />}
@@ -523,6 +523,7 @@ export const AdminEventsPage = () => {
                 <Table
                   dataSource={studentsList}
                   rowKey="id"
+                  scroll={{ x: 'max-content' }}
                   pagination={false}
                   size="small"
                   columns={[
@@ -546,6 +547,7 @@ export const AdminEventsPage = () => {
                 <Table
                   dataSource={alumniList}
                   rowKey="id"
+                  scroll={{ x: 'max-content' }}
                   pagination={false}
                   size="small"
                   columns={[

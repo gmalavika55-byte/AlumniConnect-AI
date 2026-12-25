@@ -352,7 +352,7 @@ export const AlumniEventsPage = () => {
           </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 24 }}>
           {filteredEvents.map(eventItem => {
             const eventEnded = isPast(eventItem);
             const isCreator = isCreatedByCurrentAlumni(eventItem);
@@ -366,10 +366,11 @@ export const AlumniEventsPage = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
+                boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                minWidth: 0
               }}>
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <Tag color="blue" style={{ fontWeight: 700 }}>{eventItem.category}</Tag>
                       {eventItem.audience === 'STUDENTS' && (
@@ -420,7 +421,7 @@ export const AlumniEventsPage = () => {
 
                 {/* Action Bar */}
                 <div style={{ paddingTop: 16, borderTop: '1px solid var(--ac-border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <Button
                       style={{ flex: 1, fontWeight: 600 }}
                       icon={<FiEye />}
@@ -442,7 +443,7 @@ export const AlumniEventsPage = () => {
                   </div>
 
                   {isCreator ? (
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <Button
                         style={{ flex: 1, fontWeight: 600, borderColor: '#3b82f6', color: '#1d4ed8' }}
                         icon={<FiEdit />}
@@ -555,7 +556,7 @@ export const AlumniEventsPage = () => {
       >
         {viewRegistrationsEvent && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, backgroundColor: 'var(--ac-bg-input)', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
               <div>
                 <strong>Total Registrations:</strong> {registrationsList.length} / {viewRegistrationsEvent.maxParticipants || '∞'}
               </div>
@@ -574,6 +575,7 @@ export const AlumniEventsPage = () => {
                 <Table
                   dataSource={registrationsList}
                   rowKey="registrationId"
+                  scroll={{ x: 'max-content' }}
                   pagination={false}
                   columns={[
                     {

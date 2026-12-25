@@ -538,14 +538,16 @@ export const AlumniProfilePage = () => {
 
         <div
           style={{
-            padding: "0 30px 30px",
+            padding: "0 24px 24px",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            marginTop: -70,
+            flexWrap: "wrap",
+            gap: 16,
+            marginTop: -60,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", flex: "1 1 260px", minWidth: 0 }}>
             <div
               style={{
                 width: 110,
@@ -568,17 +570,17 @@ export const AlumniProfilePage = () => {
               {getInitials(profile.name)}
             </div>
 
-            <div style={{ marginTop: 35 }}>
-              <h1 style={{ fontSize: 28, fontWeight: 800, color: "#ffffff", margin: 0 }}>
+            <div style={{ marginTop: 24, minWidth: 0, flex: "1 1 180px" }}>
+              <h1 style={{ fontSize: 26, fontWeight: 800, color: "#ffffff", margin: 0, overflowWrap: "anywhere" }}>
                 {profile.name || 'Alumni Member'}
               </h1>
-              <p style={{ fontSize: 14, color: "rgba(255,255,255,0.85)", marginTop: 8, marginBottom: 0 }}>
+              <p style={{ fontSize: 14, color: "rgba(255,255,255,0.85)", marginTop: 8, marginBottom: 0, overflowWrap: "anywhere" }}>
                 {profile.role || 'Alumni'} {profile.company ? <>at <strong>{profile.company}</strong></> : ''} {profile.gradYear || profile.dept ? <>• Class of {profile.gradYear} ({profile.dept})</> : ''}
               </p>
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: 12 }}>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", maxWidth: "100%" }}>
             <Button
               icon={<FiEdit2 />}
               style={{ height: 42, borderRadius: 8, fontWeight: 600 }}
@@ -600,16 +602,16 @@ export const AlumniProfilePage = () => {
       </div>
 
       {/* 2 Column Main Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 24 }}>
         {/* LEFT COLUMN */}
-        <div>
+        <div style={{ minWidth: 0 }}>
           {/* Professional Information */}
           <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24, marginBottom: 24 }}>
             <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--ac-text-primary)', margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
               <FiBriefcase color="#1b62d4" /> Professional & Academic Info
             </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 16 }}>
               <div>
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ac-text-muted)', textTransform: 'uppercase' }}>Current Role</span>
                 <p style={{ margin: '2px 0 0 0', fontWeight: 600, color: 'var(--ac-text-primary)' }}>{profile.role || 'Not available'}</p>
@@ -654,7 +656,7 @@ export const AlumniProfilePage = () => {
 
           {/* Mentorship Availability Status Card */}
           <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24, marginBottom: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
               <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--ac-text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <FiUsers color="#1b62d4" /> Mentorship Availability
               </h3>
@@ -707,7 +709,7 @@ export const AlumniProfilePage = () => {
 
           {/* Skills Section */}
           <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24, marginBottom: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
               <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--ac-text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <FiAward color="#1b62d4" /> Skills & Technical Expertise
               </h3>
@@ -775,10 +777,10 @@ export const AlumniProfilePage = () => {
         </div>
 
         {/* RIGHT COLUMN */}
-        <div>
+        <div style={{ minWidth: 0 }}>
           {/* Career Information Timeline */}
           <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24, marginBottom: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
               <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--ac-text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <FiBriefcase color="#1b62d4" /> Career Journey & Experience
               </h3>
@@ -795,8 +797,8 @@ export const AlumniProfilePage = () => {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {experienceList.map((exp, idx) => (
-                <div key={idx} style={{ padding: 14, backgroundColor: 'var(--ac-bg-input)', borderRadius: 10, border: '1px solid #f1f5f9' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <div key={idx} style={{ padding: 14, backgroundColor: 'var(--ac-bg-input)', borderRadius: 10, border: '1px solid var(--ac-border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
                     <strong style={{ fontSize: 14, color: 'var(--ac-text-primary)' }}>{exp.title}</strong>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 11, fontWeight: 600, color: '#1b62d4' }}>{exp.period}</span>
@@ -1070,7 +1072,7 @@ export const AlumniProfilePage = () => {
           </div>
 
           <h4 style={{ margin: '16px 0 8px 0', color: 'var(--ac-text-primary)' }}>Primary Resume Details</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16 }}>
             <Form.Item name="resumeName" label="Resume Document Name">
               <Input placeholder="e.g. My_Resume_2026.pdf" />
             </Form.Item>

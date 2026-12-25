@@ -460,7 +460,7 @@ export const AdminFundraisingPage = () => {
       </div>
 
       {/* 4 Summary Stat Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 20, marginBottom: 24 }}>
         <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 14, border: '1px solid var(--ac-border)', padding: 20 }}>
           <div style={{ fontSize: 12, color: 'var(--ac-text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Total Funds Raised</div>
           <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--ac-brand)', marginTop: 6 }}>
@@ -494,7 +494,7 @@ export const AdminFundraisingPage = () => {
       <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24, marginBottom: 24 }}>
         {/* Tab & Search / Filter Controls */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               onClick={() => setActiveTab('campaigns')}
               style={{
@@ -528,13 +528,13 @@ export const AdminFundraisingPage = () => {
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', maxWidth: '100%' }}>
             <Input
               prefix={<FiSearch style={{ color: 'var(--ac-text-secondary)', marginRight: 6 }} />}
               placeholder={activeTab === 'campaigns' ? "Search campaign name or description..." : "Search donor, campaign, or Txn ID..."}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              style={{ width: 260, borderRadius: 8 }}
+              style={{ width: 'min(260px, 100%)', borderRadius: 8 }}
             />
 
             {activeTab === 'campaigns' ? (
@@ -549,7 +549,7 @@ export const AdminFundraisingPage = () => {
                   { value: 'CLOSED', label: 'Closed' },
                   { value: 'CANCELLED', label: 'Cancelled' }
                 ]}
-                style={{ width: 150 }}
+                style={{ width: 'min(150px, 100%)' }}
               />
             ) : (
               <Select
@@ -561,7 +561,7 @@ export const AdminFundraisingPage = () => {
                   { value: 'PENDING', label: 'Pending' },
                   { value: 'FAILED', label: 'Failed' }
                 ]}
-                style={{ width: 180 }}
+                style={{ width: 'min(180px, 100%)' }}
               />
             )}
           </div>
@@ -578,6 +578,7 @@ export const AdminFundraisingPage = () => {
             dataSource={filteredCampaigns}
             columns={campaignColumns}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 8 }}
             locale={{ emptyText: 'No fundraising campaigns found.' }}
           />
@@ -586,6 +587,7 @@ export const AdminFundraisingPage = () => {
             dataSource={filteredDonations}
             columns={donationColumns}
             rowKey="id"
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 8 }}
             locale={{ emptyText: 'No donation records found.' }}
           />
@@ -628,7 +630,7 @@ export const AdminFundraisingPage = () => {
             <Input type="number" placeholder="e.g. 50000" />
           </Form.Item>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
             <Form.Item
               name="startDate"
               label="Start Date"
@@ -706,7 +708,7 @@ export const AdminFundraisingPage = () => {
             <Input type="number" />
           </Form.Item>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
             <Form.Item name="startDate" label="Start Date" rules={[{ required: true }]}>
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>

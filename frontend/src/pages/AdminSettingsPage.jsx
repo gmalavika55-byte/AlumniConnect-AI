@@ -364,7 +364,7 @@ export const AdminSettingsPage = () => {
       </div>
 
       {/* Grid Layout: Profile & Security */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 24, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 24, marginBottom: 24 }}>
         
         {/* A. Administrator Profile Card */}
         <div style={{ backgroundColor: 'var(--ac-bg-card)', borderRadius: 16, border: '1px solid var(--ac-border)', padding: 24 }}>
@@ -379,7 +379,7 @@ export const AdminSettingsPage = () => {
             </div>
           ) : (
             <Form form={profileForm} layout="vertical">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
                 <Form.Item name="adminId" label="Admin ID">
                   <Input disabled style={{ backgroundColor: 'var(--ac-bg-body)', color: 'var(--ac-text-secondary)' }} />
                 </Form.Item>
@@ -417,7 +417,7 @@ export const AdminSettingsPage = () => {
                 <Input placeholder="e.g. +91 98765 43210" />
               </Form.Item>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
                 <Form.Item name="designation" label="Designation">
                   <Input placeholder="e.g. System Administrator" />
                 </Form.Item>
@@ -524,7 +524,7 @@ export const AdminSettingsPage = () => {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <Button
               icon={<FiRefreshCw />}
               onClick={handleResetPermissions}
@@ -558,6 +558,7 @@ export const AdminSettingsPage = () => {
               dataSource={permissionsMatrix}
               columns={permissionColumns}
               rowKey="featureKey"
+              scroll={{ x: 'max-content' }}
               pagination={false}
               bordered
             />

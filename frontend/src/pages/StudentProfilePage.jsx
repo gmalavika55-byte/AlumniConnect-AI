@@ -718,7 +718,7 @@ export const StudentProfilePage = () => {
               </h3>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 12, padding: 16, gap: 12, flexWrap: 'wrap' }}>
+            <div className={styles.resumeBox}>
               <div style={{ flex: 1, minWidth: 180 }}>
                 <h4 style={{ margin: 0, fontSize: 14, color: '#0f1e36' }}>
                   {profile.resumeName || profile.resumeUrl ? (

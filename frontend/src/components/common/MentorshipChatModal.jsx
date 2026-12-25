@@ -137,12 +137,12 @@ export const MentorshipChatModal = ({
       }
     >
       <div style={{
-        height: 380,
+        height: 'min(380px, 50vh)',
         overflowY: 'auto',
-        padding: '16px 20px',
-        backgroundColor: '#f8fafc',
-        borderTop: '1px solid #e2e8f0',
-        borderBottom: '1px solid #e2e8f0',
+        padding: '16px 16px',
+        backgroundColor: 'var(--ac-bg-input, #f8fafc)',
+        borderTop: '1px solid var(--ac-border, #e2e8f0)',
+        borderBottom: '1px solid var(--ac-border, #e2e8f0)',
         display: 'flex',
         flexDirection: 'column',
         gap: 12
@@ -216,7 +216,7 @@ export const MentorshipChatModal = ({
         <div ref={messagesEndRef} />
       </div>
 
-      <div style={{ padding: '16px 20px 0 20px', display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+      <div style={{ padding: '14px 16px 0 16px', display: 'flex', gap: 10, alignItems: 'flex-end' }}>
         <Input.TextArea
           rows={2}
           value={inputText}
@@ -224,7 +224,7 @@ export const MentorshipChatModal = ({
           onKeyDown={handleKeyPress}
           placeholder={`Write a message to ${counterpartName}...`}
           maxLength={2000}
-          style={{ borderRadius: 8, resize: 'none' }}
+          style={{ borderRadius: 8, resize: 'none', flex: 1, minWidth: 0 }}
         />
         <Button
           type="primary"
@@ -235,9 +235,10 @@ export const MentorshipChatModal = ({
             backgroundColor: '#1b62d4',
             borderColor: '#1b62d4',
             height: 52,
-            padding: '0 20px',
+            padding: '0 16px',
             borderRadius: 8,
-            fontWeight: 600
+            fontWeight: 600,
+            flexShrink: 0
           }}
         >
           Send
